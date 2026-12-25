@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="soBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141B34"/>
+      <stop offset="52%" stop-color="#131628"/>
+      <stop offset="100%" stop-color="#281822"/>
+    </linearGradient>
+    <linearGradient id="soGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7E4BA"/>
+      <stop offset="50%" stop-color="#D7B26A"/>
+      <stop offset="100%" stop-color="#9A7234"/>
+    </linearGradient>
+    <linearGradient id="soMoon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="48%" stop-color="#DCE8FF"/>
+      <stop offset="100%" stop-color="#EB80AA"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer Genshin diamond medallion frame with ~10% safe padding -->
+  <polygon points="128,22 234,128 128,234 22,128" fill="url(#soBg)" stroke="url(#soGold)" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="128,36 220,128 128,220 36,128" fill="none" stroke="rgba(232,238,249,0.28)" stroke-width="1.5"/>
+  <!-- Corner pin diamonds -->
+  <circle cx="128" cy="22" r="4.5" fill="#F7E4BA"/>
+  <circle cx="234" cy="128" r="4.5" fill="#F7E4BA"/>
+  <circle cx="128" cy="234" r="4.5" fill="#F7E4BA"/>
+  <circle cx="22" cy="128" r="4.5" fill="#F7E4BA"/>
+  <!-- Left: Columbina crescent moon + three-wing feather arc -->
+  <path d="M118 76 A52 52 0 1 0 118 180 A39 52 0 1 1 118 76 Z" fill="url(#soMoon)" opacity="0.95"/>
+  <path d="M84 108 C68 98 58 84 54 74 C66 78 78 88 88 100 Z" fill="#F2EBF8" opacity="0.92"/>
+  <path d="M80 128 C62 124 48 116 42 108 C56 108 70 112 82 120 Z" fill="#EB80AA" opacity="0.88"/>
+  <!-- Right: Sandrone antique brass interlocking clockwork arc & wind-up key ring -->
+  <g stroke="url(#soGold)" fill="none" stroke-linecap="round">
+    <path d="M138 76 A52 52 0 0 1 138 180" stroke-width="5"/>
+    <path d="M138 92 A36 36 0 0 1 138 164" stroke-width="2" stroke-dasharray="5 5" opacity="0.8"/>
+    <line x1="186" y1="128" x2="206" y2="128" stroke-width="5.5"/>
+    <line x1="172" y1="92" x2="188" y2="76" stroke-width="4.5"/>
+    <line x1="172" y1="164" x2="188" y2="180" stroke-width="4.5"/>
+    <circle cx="164" cy="128" r="13" fill="#171219" stroke="url(#soGold)" stroke-width="3.5"/>
+    <circle cx="164" cy="128" r="4" fill="#8DD6F4"/>
+  </g>
+  <!-- Center Genshin four-point diamond star -->
+  <path d="M128 96 Q131 124 156 128 Q131 132 128 160 Q125 132 100 128 Q125 124 128 96 Z" fill="#FFF7FA" stroke="url(#soGold)" stroke-width="2"/>
+  <circle cx="128" cy="128" r="4.5" fill="#C84B5D"/>
+</svg>

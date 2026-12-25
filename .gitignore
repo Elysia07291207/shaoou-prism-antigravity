@@ -1,0 +1,20 @@
+# Build outputs & runtime caches
+dist/
+node_modules/
+*.log
+*.bak
+*.tmp
+shaoou-theme/runtime-status.json
+shaoou-theme/scripts/
+promo-video/soundtrack.wav
+promo-video/*.mp4
+promo-video/keyframes-qa.jpg
+promo-video/vo-cache/
+promo-video/trailer.html
+artist_originals/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

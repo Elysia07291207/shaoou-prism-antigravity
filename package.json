@@ -1,0 +1,42 @@
+{
+  "name": "shaoou-prism-antigravity",
+  "version": "9.6.0",
+  "description": "ShaoOu Prism (少偶 · 霜月奇械) — Character-Native Optical UI, Real-Artist Animated Muse Island, Dual-Wheel Astrolabe & Auto-Healing Workbench Suite for Google Antigravity Desktop.",
+  "license": "MIT",
+  "private": false,
+  "homepage": "https://github.com/Elysia07291207/shaoou-prism-antigravity#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Elysia07291207/shaoou-prism-antigravity.git"
+  },
+  "keywords": [
+    "antigravity",
+    "google-antigravity",
+    "theme",
+    "optical-ui",
+    "genshin-impact",
+    "columbina",
+    "sandrone",
+    "workbench",
+    "electron-theme"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "shaoou-prism": "./scripts/cli.js"
+  },
+  "scripts": {
+    "doctor": "node scripts/cli.js doctor",
+    "build": "node scripts/cli.js build",
+    "build:pure": "node scripts/cli.js build --no-cn",
+    "install:theme": "node scripts/cli.js install",
+    "restore": "node scripts/cli.js restore",
+    "refresh": "node scripts/cli.js refresh",
+    "auto-heal": "node scripts/cli.js auto-heal",
+    "pack:export": "node scripts/cli.js pack-export",
+    "pack:import": "node scripts/cli.js pack-import",
+    "video": "python promo-video/render_trailer.py",
+    "test": "node test/verify.mjs"
+  }
+}

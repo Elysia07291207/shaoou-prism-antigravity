@@ -1,0 +1,27 @@
+{
+  "schema": "shaoou-prism-pack/1",
+  "id": "shaoou-flagship",
+  "name": "少偶 · 霜月奇械 (Columbina × Sandrone)",
+  "author": "ShaoOu Prism",
+  "version": "9.6.0",
+  "description": "Flagship dual-harbinger character-native theme pack for Antigravity Desktop.",
+  "palette": {
+    "ice": "#8FD9F7",
+    "rose": "#EE82AB",
+    "gold": "#E2C48A",
+    "darkBg": "#0D1224"
+  },
+  "assets": {
+    "heroSlidesDir": "assets/hero-slides",
+    "islandAnim": {
+      "idle": "assets/island-anim/idle.webp",
+      "work": "assets/island-anim/work.webp",
+      "think": "assets/island-anim/think.webp",
+      "done": "assets/island-anim/done.webp"
+    },
+    "avatars": {
+      "ai": "assets/avatar-columbina.jpg",
+      "user": "assets/avatar-sandrone.jpg"
+    }
+  }
+}

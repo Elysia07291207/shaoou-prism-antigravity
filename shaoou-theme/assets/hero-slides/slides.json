@@ -1,0 +1,42 @@
+[
+  {
+    "file": "01_daily_12645035.jpg",
+    "caption": "「双人 · supoxian」",
+    "position": "center 24%",
+    "glow": "rgba(54, 154, 194, 0.36)",
+    "border": "#369AC2",
+    "sourceId": 12645035
+  },
+  {
+    "file": "02_daily_12564859.jpg",
+    "caption": "「双人 · sweeateea」",
+    "position": "center 24%",
+    "glow": "rgba(194, 77, 59, 0.36)",
+    "border": "#C24D3B",
+    "sourceId": 12564859
+  },
+  {
+    "file": "03_daily_12839693.jpg",
+    "caption": "「双人 · maidcode1023」",
+    "position": "center 24%",
+    "glow": "rgba(194, 72, 91, 0.36)",
+    "border": "#C2485B",
+    "sourceId": 12839693
+  },
+  {
+    "file": "04_daily_12839897.jpg",
+    "caption": "「少女单人 · xiaoxing xiangbaba」",
+    "position": "center 24%",
+    "glow": "rgba(68, 73, 194, 0.36)",
+    "border": "#4449C2",
+    "sourceId": 12839897
+  },
+  {
+    "file": "05_daily_12834125.jpg",
+    "caption": "「木偶单人 · xiaoxing xiangbaba」",
+    "position": "center 24%",
+    "glow": "rgba(194, 175, 54, 0.36)",
+    "border": "#C2AF36",
+    "sourceId": 12834125
+  }
+]

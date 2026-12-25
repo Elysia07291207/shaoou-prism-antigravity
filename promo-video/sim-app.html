@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>ShaoOu Prism v9.5 — 1:1 Interactive Desktop Walkthrough</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ice: #8FD9F7;
+    --rose: #EE82AB;
+    --gold: #E2C48A;
+    --gold-hi: #FFE29C;
+    --side-bg: rgba(14, 16, 24, 0.94);
+    --side-border: rgba(226, 196, 138, 0.16);
+    --chat-bg: rgba(14, 17, 29, 0.78);
+    --chat-border: rgba(226, 196, 138, 0.18);
+    --comp-bg: rgba(15, 18, 30, 0.88);
+    --fg: #EEF3FF;
+    --muted: rgba(212, 222, 248, 0.66);
+    --dim: rgba(212, 222, 248, 0.44);
+    --card-bg: rgba(15, 18, 30, 0.82);
+  }
+  [data-mode="warm"] {
+    --side-bg: rgba(24, 19, 25, 0.94);
+    --chat-bg: rgba(26, 20, 28, 0.80);
+    --comp-bg: rgba(28, 21, 30, 0.90);
+    --card-bg: rgba(28, 21, 30, 0.84);
+    --fg: #F7EFE5;
+    --muted: rgba(238, 220, 200, 0.70);
+  }
+  [data-mode="light"] {
+    --side-bg: rgba(246, 243, 250, 0.94);
+    --side-border: rgba(180, 140, 74, 0.24);
+    --chat-bg: rgba(252, 250, 255, 0.84);
+    --chat-border: rgba(180, 140, 74, 0.28);
+    --comp-bg: rgba(255, 253, 255, 0.92);
+    --card-bg: rgba(252, 249, 255, 0.88);
+    --fg: #1F1D2E;
+    --muted: rgba(45, 42, 68, 0.68);
+    --dim: rgba(45, 42, 68, 0.48);
+  }
+
+  html, body {
+    width: 1920px; height: 1080px; overflow: hidden;
+    background: #080A14; color: var(--fg);
+    font-family: "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* Camera rig for Screen-Studio smooth pan/zoom */
+  #cam {
+    position: relative; width: 1920px; height: 1080px;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  /* =========================================================
+     SCENE 0: GENSHIN IMPACT FLAGSHIP EVENT 2.5D REAL-ART SPLASH (ZERO Λ ICON!)
+     ========================================================= */
+  #boot-splash {
+    position: absolute; inset: 0; z-index: 90;
+    background:
+      radial-gradient(58% 54% at 50% 45%, rgba(234,204,148,0.18), transparent 64%),
+      radial-gradient(46% 42% at 24% 34%, rgba(143,217,247,0.16), transparent 64%),
+      radial-gradient(46% 42% at 78% 66%, rgba(238,130,171,0.15), transparent 64%),
+      linear-gradient(155deg, #080B17 0%, #121329 50%, #1B1225 100%);
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Songti SC", "STSong", "Noto Serif SC", "PingFang SC", "Microsoft YaHei UI", Georgia, serif;
+    pointer-events: none;
+  }
+  .bs-winbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 38px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; color: rgba(238,224,196,0.58); font-size: 12px;
+    font-family: "Segoe UI Variable", system-ui, sans-serif;
+  }
+  .bs-ctrls { display: flex; gap: 18px; font-size: 14px; opacity: 0.72; }
+  .gs-stage {
+    position: relative; width: 1080px; height: 760px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .gs-aura {
+    position: absolute; width: 660px; height: 660px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(242,214,158,0.30) 0%, rgba(143,217,247,0.18) 44%, rgba(238,130,171,0.13) 68%, transparent 78%);
+    filter: blur(30px);
+  }
+  .gs-ring-out { position: absolute; width: 620px; height: 620px; z-index: 4; }
+  .gs-ring-in  { position: absolute; width: 552px; height: 552px; z-index: 8; }
+  .gs-iris {
+    position: relative; z-index: 5; width: 516px; height: 516px;
+    border-radius: 50%; overflow: hidden;
+    border: 2.5px solid rgba(238, 211, 155, 0.88);
+    box-shadow: 0 0 0 8px rgba(238, 211, 155, 0.14), 0 28px 80px rgba(0,0,0,0.60), inset 0 0 42px rgba(10,12,26,0.46);
+  }
+  .gs-iris-bg {
+    position: absolute; inset: -6%;
+    background: url('../shaoou-theme/assets/hero-slides/01_daily_12645035.jpg') center 22% / cover no-repeat;
+    filter: blur(2.5px) brightness(0.76) saturate(1.12);
+  }
+  .gs-iris-veil {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at 50% 24%, rgba(255,244,218,0.22) 0%, rgba(143,217,247,0.10) 32%, transparent 56%),
+      radial-gradient(circle at 50% 48%, rgba(12,14,28,0.14) 0%, rgba(12,14,28,0.44) 70%, rgba(8,10,22,0.78) 100%);
+  }
+  .gs-char {
+    position: absolute; z-index: 10; height: 462px; width: auto;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 74%, rgba(0,0,0,0.45) 89%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 74%, rgba(0,0,0,0.45) 89%, transparent 100%);
+  }
+  #gs-char-col {
+    left: 28px; bottom: 108px;
+    filter: drop-shadow(0 16px 34px rgba(143,217,247,0.44)) drop-shadow(0 0 22px rgba(180,232,255,0.24));
+  }
+  #gs-char-san {
+    right: 38px; bottom: 108px;
+    filter: drop-shadow(0 16px 34px rgba(238,130,171,0.44)) drop-shadow(0 0 22px rgba(244,212,152,0.24));
+  }
+  .gs-banner {
+    position: absolute; bottom: 20px; left: 50%; z-index: 14;
+    transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 16px 68px 18px;
+    background: linear-gradient(90deg, transparent 0%, rgba(12,14,28,0.88) 18%, rgba(18,16,34,0.94) 50%, rgba(12,14,28,0.88) 82%, transparent 100%);
+  }
+  .gs-orn { display: flex; align-items: center; gap: 14px; width: 380px; color: #EED39B; font-size: 13px; letter-spacing: 4px; }
+  .gs-orn i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(238,211,155,0.88), transparent); }
+  .gs-title {
+    font-size: 52px; font-weight: 700; letter-spacing: 0.36em; padding-left: 0.36em; white-space: nowrap;
+    background: linear-gradient(180deg, #FFFDF8 0%, #F8E5BE 56%, #DEC082 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 20px rgba(0,0,0,0.65)) drop-shadow(0 0 22px rgba(238,211,155,0.32));
+  }
+  .gs-en {
+    font-family: "Segoe UI Variable", system-ui, sans-serif;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.36em; padding-left: 0.36em;
+    color: rgba(238,224,196,0.86); white-space: nowrap;
+  }
+  .gs-petal {
+    position: absolute; border-radius: 50%; pointer-events: none; z-index: 16;
+  }
+  .bs-eyebrow {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 5px 16px; border-radius: 999px;
+    background: rgba(14,18,36,0.72); border: 1px solid rgba(226,196,138,0.34);
+    font-size: 12.5px; font-weight: 700; letter-spacing: 2.8px; color: #E2C48A;
+  }
+  .bs-title {
+    font-size: 36px; font-weight: 800; letter-spacing: 7px;
+    background: linear-gradient(90deg, #9EE3FF 0%, #F7A3C4 52%, #F1D399 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .bs-sub { font-size: 14.5px; letter-spacing: 1.6px; color: rgba(216,226,255,0.68); margin-top: -8px; }
+  .bs-rail {
+    position: relative; width: 290px; height: 4px; border-radius: 999px;
+    background: rgba(255,255,255,0.10); overflow: hidden;
+  }
+  .bs-rail-bar {
+    position: absolute; top: 0; bottom: 0; width: 46%; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #8FD9F7 28%, #EE82AB 64%, #FFE29C 92%, transparent);
+    box-shadow: 0 0 16px rgba(143,217,247,0.75);
+  }
+  .bs-tags { display: flex; gap: 18px; font-size: 12.5px; letter-spacing: 1.2px; color: rgba(216,226,255,0.62); }
+  .bs-tags .c b { color: #8FD9F7; } .bs-tags .s b { color: #E2C48A; }
+
+  /* =========================================================
+     REAL 1:1 ANTIGRAVITY × SHAOOU DESKTOP SHELL
+     ========================================================= */
+  #desktop {
+    position: absolute; inset: 0;
+    background: #0A0C14;
+  }
+
+  /* Left Sidebar (exact 272px solid charcoal-frost matching user's real screenshot) */
+  #sidebar {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 272px; z-index: 20;
+    background: var(--side-bg);
+    border-right: 1px solid var(--side-border);
+    display: flex; flex-direction: column;
+    transition: background 240ms ease;
+  }
+  .sb-top {
+    height: 44px; padding: 0 14px;
+    display: flex; align-items: center; gap: 14px;
+    color: var(--muted); font-size: 14px;
+  }
+  .sb-logo { display: inline-flex; align-items: center; gap: 4px; color: var(--fg); font-weight: 800; }
+  .sb-new {
+    margin: 4px 12px 10px; height: 38px; border-radius: 11px;
+    border: 1px solid rgba(226, 196, 138, 0.56);
+    background: linear-gradient(135deg, rgba(226,196,138,0.10), rgba(143,217,247,0.06));
+    color: var(--fg); font-size: 13.5px; font-weight: 600;
+    display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    box-shadow: 0 0 14px rgba(226,196,138,0.08);
+  }
+  .sb-new .st { color: var(--gold); }
+  .sb-nav-item {
+    height: 33px; margin: 1px 10px; padding: 0 10px; border-radius: 8px;
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; color: var(--muted);
+  }
+  .sb-nav-item .ic { width: 16px; text-align: center; color: var(--gold); opacity: 0.85; font-size: 13px; }
+  .sb-sec-title {
+    margin: 10px 16px 4px; font-size: 11px; font-weight: 700;
+    color: var(--gold); letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;
+  }
+  .wb-row {
+    height: 31px; margin: 1px 10px; padding: 0 10px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; color: var(--muted);
+    transition: background 180ms ease, color 180ms ease;
+  }
+  .wb-row .l { display: flex; align-items: center; gap: 9px; }
+  .wb-row .ic { width: 15px; text-align: center; opacity: 0.8; color: var(--gold); }
+  .wb-row.active {
+    background: linear-gradient(90deg, rgba(143,217,247,0.18), rgba(238,130,171,0.10));
+    color: var(--fg); box-shadow: inset 0 0 0 1px rgba(143,217,247,0.34);
+  }
+  .wb-badge {
+    padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    background: rgba(255,255,255,0.08); color: var(--gold);
+  }
+  [data-mode="light"] .wb-badge { background: rgba(180,140,74,0.14); color: #8B6018; }
+  .sb-grp { margin: 14px 16px 5px; font-size: 11px; color: var(--dim); font-weight: 600; }
+  .sb-chat {
+    height: 30px; margin: 1px 10px; padding: 0 10px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.2px; color: var(--muted);
+  }
+  .sb-chat .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 178px; }
+  .sb-chat .tm { font-size: 10.5px; color: var(--dim); }
+  .sb-chat.active {
+    background: linear-gradient(90deg, rgba(226,196,138,0.14), rgba(238,130,171,0.10));
+    color: var(--fg); border: 1px solid rgba(226,196,138,0.22);
+  }
+  .sb-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+  .sb-dot.run { background: var(--ice); box-shadow: 0 0 8px var(--ice); }
+  .sb-foot {
+    margin-top: auto; padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.06);
+    font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px;
+  }
+
+  /* =========================================================
+     RIGHT OF SIDEBAR: FULL-BLEED 2K WALLPAPER + FLOATING CHAT
+     ========================================================= */
+  #stage {
+    position: absolute; left: 272px; top: 0; right: 0; bottom: 0;
+    overflow: hidden;
+  }
+  .wp-layer {
+    position: absolute; inset: 0;
+    background-size: cover; background-position: center 22%;
+    transition: opacity 420ms ease;
+  }
+  #wp-a { background-image: url('../shaoou-theme/assets/hero-slides/01_daily_12645035.jpg'); opacity: 1; }
+  #wp-b { background-image: url('../shaoou-theme/assets/hero-slides/02_daily_12564859.jpg'); opacity: 0; }
+  #wp-c { background-image: url('../shaoou-theme/assets/hero-slides/03_daily_12839693.jpg'); opacity: 0; }
+  #wp-veil {
+    position: absolute; inset: 0;
+    background: radial-gradient(75% 75% at 50% 42%, rgba(8,10,20,0.12), rgba(8,10,20,0.42));
+    pointer-events: none;
+  }
+  [data-mode="light"] #wp-veil {
+    background: radial-gradient(75% 75% at 50% 42%, rgba(255,250,255,0.22), rgba(244,238,252,0.48));
+  }
+
+  /* Top Header Bar over Wallpaper */
+  #topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 48px; z-index: 25;
+    padding: 0 18px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(180deg, rgba(10,12,22,0.72), rgba(10,12,22,0.18) 80%, transparent);
+  }
+  [data-mode="light"] #topbar {
+    background: linear-gradient(180deg, rgba(248,244,254,0.82), rgba(248,244,254,0.16) 85%, transparent);
+  }
+  .tb-crumb { font-size: 13px; font-weight: 600; color: var(--fg); opacity: 0.92; display: flex; gap: 8px; }
+  .tb-crumb span { color: var(--muted); font-weight: 500; }
+  .tb-win { display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 14px; }
+
+  /* REAL MUSE DYNAMIC ISLAND (centered in top bar, circular medallion peeking left) */
+  #island {
+    position: absolute; left: 50%; top: 5px; transform: translateX(-50%); z-index: 38;
+    height: 38px; padding: 0 12px 0 54px; border-radius: 999px;
+    background: rgba(18, 20, 32, 0.88);
+    border: 1px solid rgba(226, 196, 138, 0.34);
+    box-shadow: 0 8px 26px rgba(0,0,0,0.46), inset 0 1px 0 rgba(255,255,255,0.10);
+    backdrop-filter: blur(18px);
+    display: flex; align-items: center; gap: 10px;
+    color: #F4F6FF; font-size: 12.5px; font-weight: 600;
+    transition: border-color 220ms ease, box-shadow 220ms ease;
+  }
+  [data-mode="light"] #island {
+    background: rgba(255, 253, 255, 0.92); color: #211F30;
+    border-color: rgba(180, 140, 74, 0.38);
+  }
+  #island.done {
+    border-color: rgba(238, 130, 171, 0.78);
+    box-shadow: 0 8px 30px rgba(238,130,171,0.34), 0 0 22px rgba(226,196,138,0.22);
+  }
+  #island-medal {
+    position: absolute; left: -6px; top: 50%; transform: translateY(-50%);
+    width: 50px; height: 50px; border-radius: 50%; padding: 2.5px;
+    background: linear-gradient(135deg, #8FD9F7, #EE82AB, #E2C48A);
+    box-shadow: 0 0 16px rgba(143,217,247,0.45);
+  }
+  #island-medal img {
+    width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;
+    background: #101426;
+  }
+  .isl-bell {
+    position: relative; width: 24px; height: 24px; border-radius: 50%;
+    background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center;
+    font-size: 12px; color: var(--gold);
+  }
+  #bell-dot {
+    position: absolute; top: -2px; right: -2px; min-width: 14px; height: 14px; border-radius: 99px;
+    background: linear-gradient(135deg, #FF6B9D, #EE82AB); color: #fff;
+    font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    opacity: 0; transform: scale(0.5);
+  }
+  #bell-dot.show { opacity: 1; transform: scale(1); }
+
+  /* =========================================================
+     CENTERED TRANSLUCENT CHAT COLUMN (matches screenshot 1:1!)
+     ========================================================= */
+  #chat-col {
+    position: absolute; left: 50%; top: 52px; bottom: 204px;
+    width: 730px; transform: translateX(-53%);
+    border-radius: 18px;
+    background: var(--chat-bg);
+    border: 1px solid var(--chat-border);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 18px 54px rgba(0, 0, 0, 0.36);
+    padding: 20px 26px;
+    display: flex; flex-direction: column; gap: 14px;
+    z-index: 12;
+  }
+  .chat-prose { font-size: 14px; line-height: 1.72; color: var(--fg); }
+  .chat-prose ul { padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
+  .chat-prose b { color: var(--gold-hi); font-weight: 700; }
+  [data-mode="light"] .chat-prose b { color: #8A5C18; }
+  .chat-pill-inline {
+    display: inline-block; padding: 1px 7px; border-radius: 6px;
+    background: rgba(143,217,247,0.14); border: 1px solid rgba(143,217,247,0.32);
+    color: var(--ice); font-size: 12px; font-weight: 600;
+  }
+  [data-mode="light"] .chat-pill-inline { color: #1A6C94; background: rgba(143,217,247,0.24); }
+
+  /* Code Block + ShaoOu Top Control Bar */
+  .code-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 12px; border-radius: 12px;
+    background: rgba(18, 22, 38, 0.90);
+    border: 1px solid rgba(226, 196, 138, 0.24);
+    margin-bottom: -6px;
+  }
+  [data-mode="light"] .code-bar { background: rgba(242, 238, 250, 0.94); }
+  .cb-tag { font-size: 11.5px; font-weight: 700; color: var(--gold); letter-spacing: 0.4px; }
+  .cb-btns { display: flex; gap: 8px; }
+  .cb-btn {
+    height: 26px; padding: 0 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: var(--fg);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .cb-btn.spot-active {
+    background: linear-gradient(135deg, #EE82AB, #E2C48A);
+    color: #160D1A; border-color: #FFE29C;
+    box-shadow: 0 0 16px rgba(238,130,171,0.55);
+  }
+  .code-box {
+    position: relative; border-radius: 14px; overflow: hidden;
+    background: #101422;
+    border: 1px solid rgba(226, 196, 138, 0.30);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.42);
+    transition: max-height 320ms ease;
+  }
+  .code-box.folded { max-height: 156px; }
+  .code-head {
+    height: 32px; padding: 0 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    font-size: 12px; color: rgba(212,222,248,0.68);
+  }
+  .code-pre {
+    padding: 14px 16px;
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    font-size: 12.6px; line-height: 1.62; color: #DCE6FF;
+    white-space: pre;
+  }
+  .code-pre .cm { color: #7989B0; }
+  .code-pre .kw { color: #EE82AB; font-weight: 600; }
+  .code-pre .fn { color: #8FD9F7; }
+  .code-pre .str { color: #E2C48A; }
+  .code-pre .num { color: #B4A0FF; }
+  #code-fold-curtain {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 58px;
+    background: linear-gradient(180deg, transparent, #101422 80%);
+    display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
+    opacity: 0; pointer-events: none;
+  }
+  #code-fold-curtain.show { opacity: 1; }
+  .fold-pill {
+    padding: 3px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    background: rgba(143,217,247,0.18); border: 1px solid rgba(143,217,247,0.42); color: #8FD9F7;
+  }
+
+  /* Quick user reply bubble that appears after clicking ABC Option B */
+  #user-reply-bubble {
+    align-self: flex-end; max-width: 82%;
+    padding: 9px 15px; border-radius: 14px 14px 4px 14px;
+    background: linear-gradient(135deg, rgba(143,217,247,0.22), rgba(238,130,171,0.20));
+    border: 1px solid rgba(143,217,247,0.40);
+    font-size: 13px; color: var(--fg);
+    opacity: 0; transform: translateY(8px);
+  }
+  #user-reply-bubble.show { opacity: 1; transform: translateY(0); }
+
+  /* =========================================================
+     OFFICIAL STANDEE FLOATING CODE SPOTLIGHT (Left & Right Margins!)
+     ========================================================= */
+  .spot-panel {
+    position: absolute; top: 278px; width: 312px; z-index: 36;
+    border-radius: 18px; padding: 15px 16px 14px;
+    backdrop-filter: blur(22px);
+    opacity: 0; pointer-events: none;
+  }
+  #spot-left {
+    left: 44px;
+    background: linear-gradient(155deg, rgba(14, 24, 46, 0.93), rgba(14, 18, 34, 0.94));
+    border: 1.5px solid rgba(143, 217, 247, 0.58);
+    box-shadow: 0 18px 46px rgba(0,0,0,0.52), 0 0 28px rgba(143,217,247,0.24);
+    transform: translateX(-28px);
+  }
+  #spot-right {
+    right: 48px;
+    background: linear-gradient(155deg, rgba(36, 18, 34, 0.93), rgba(18, 15, 28, 0.94));
+    border: 1.5px solid rgba(238, 130, 171, 0.58);
+    box-shadow: 0 18px 46px rgba(0,0,0,0.52), 0 0 28px rgba(238,130,171,0.24);
+    transform: translateX(28px);
+  }
+  .spot-standee {
+    position: absolute; bottom: calc(100% - 22px); height: 186px; width: auto;
+    pointer-events: none;
+    filter: drop-shadow(0 0 2.2px #fff) drop-shadow(0 0 1.4px #fff) drop-shadow(0 10px 22px rgba(143,217,247,0.45));
+  }
+  #spot-left .spot-standee { left: -6px; }
+  #spot-right .spot-standee {
+    right: -6px;
+    filter: drop-shadow(0 0 2.2px #fff) drop-shadow(0 0 1.4px #fff) drop-shadow(0 10px 22px rgba(238,130,171,0.48));
+  }
+  .spot-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; font-weight: 800; }
+  #spot-left .spot-hd { color: #8FD9F7; }
+  #spot-right .spot-hd { color: #F5A3C3; }
+  .spot-sec {
+    padding: 9px 11px; border-radius: 11px; margin-bottom: 8px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+    font-size: 12px; line-height: 1.58; color: #E4ECFF;
+  }
+  .spot-sec h5 { font-size: 11.5px; margin-bottom: 4px; color: #FFE29C; }
+  .spot-quote { font-size: 11.5px; line-height: 1.55; color: rgba(226,234,255,0.78); font-style: italic; margin-top: 6px; }
+  .spot-foot {
+    margin-top: 8px; padding-top: 7px; border-top: 1px dashed rgba(255,255,255,0.12);
+    font-size: 10.5px; color: rgba(212,222,248,0.62);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* =========================================================
+     UPPER-RIGHT FLOATING OVERVIEW CARD + RIGHT MINIMAP RAIL
+     ========================================================= */
+  #overview-card {
+    position: absolute; top: 56px; right: 24px; width: 266px; z-index: 16;
+    border-radius: 16px; padding: 14px 16px;
+    background: var(--card-bg); border: 1px solid var(--chat-border);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.34);
+    font-size: 12.5px; color: var(--muted);
+  }
+  .ov-title { font-size: 12px; font-weight: 700; color: var(--fg); margin-bottom: 10px; opacity: 0.9; }
+  .ov-row { height: 28px; display: flex; align-items: center; justify-content: space-between; }
+  .ov-row .l { display: flex; align-items: center; gap: 8px; color: var(--fg); }
+  .ov-sep { height: 1px; background: rgba(255,255,255,0.08); margin: 8px 0; }
+  .ov-sub { font-size: 11px; color: var(--dim); margin: 4px 0 6px; }
+  .ov-file { font-size: 11.5px; color: var(--muted); padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #minimap-rail {
+    position: absolute; right: 8px; top: 52%; transform: translateY(-50%); z-index: 22;
+    width: 14px; padding: 8px 3px; border-radius: 999px;
+    background: rgba(14,17,28,0.78); border: 1px solid rgba(226,196,138,0.28);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .mm-dot { width: 5px; height: 5px; border-radius: 50%; background: rgba(226,196,138,0.42); }
+  .mm-dot.on { width: 6px; height: 14px; border-radius: 99px; background: linear-gradient(180deg, #8FD9F7, #EE82AB); box-shadow: 0 0 8px #8FD9F7; }
+
+  /* =========================================================
+     BOTTOM GEMINI PRISM COMPOSER (Snow-drift rim + Chibi Pets + 2-row Toolbar!)
+     ========================================================= */
+  #composer-wrap {
+    position: absolute; left: 50%; bottom: 62px; width: 734px;
+    transform: translateX(-53%); z-index: 30;
+  }
+  .snow-rim {
+    position: absolute; left: 10px; right: 10px; top: -11px; height: 14px;
+    pointer-events: none; z-index: 3;
+  }
+  .comp-top-pill {
+    position: absolute; left: 16px; top: -24px; z-index: 5;
+    padding: 3px 12px; border-radius: 999px;
+    background: rgba(16, 19, 34, 0.90); border: 1px solid rgba(226,196,138,0.38);
+    font-size: 11px; font-weight: 700; color: #E2C48A; letter-spacing: 0.8px;
+  }
+  #pets-perch {
+    position: absolute; right: 18px; top: -64px; z-index: 6;
+    display: flex; align-items: flex-end; gap: 2px;
+  }
+  .pet-img { width: 66px; height: 66px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.42)); }
+  #pet-heart {
+    position: absolute; left: 54px; top: -18px; font-size: 20px;
+    opacity: 0; pointer-events: none;
+  }
+  #suggest-pill {
+    position: absolute; right: 16px; top: -82px; z-index: 7;
+    padding: 3px 10px; border-radius: 999px;
+    background: linear-gradient(135deg, #F6A6C5, #F4D094);
+    color: #1A0E1C; font-size: 11px; font-weight: 800;
+    box-shadow: 0 4px 14px rgba(238,130,171,0.45);
+  }
+  #composer {
+    position: relative; border-radius: 20px;
+    background: var(--comp-bg);
+    border: 1px solid rgba(226, 196, 138, 0.28);
+    backdrop-filter: blur(22px);
+    box-shadow: 0 18px 46px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.12);
+    padding: 15px 18px 11px;
+  }
+  #composer::before {
+    content: ""; position: absolute; left: 20px; right: 20px; top: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, #8FD9F7 22%, #EE82AB 54%, #E2C48A 82%, transparent);
+    border-radius: 99px;
+  }
+  #comp-input {
+    min-height: 30px; font-size: 14px; color: var(--muted); margin-bottom: 12px;
+  }
+  #comp-input.typed { color: var(--fg); }
+  .comp-row1 {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+  }
+  .comp-r1-left { display: flex; align-items: center; gap: 10px; }
+  .comp-plus {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(255,255,255,0.07); color: var(--muted);
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  #model-trigger {
+    height: 28px; padding: 0 11px; border-radius: 999px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(143,217,247,0.28);
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12.5px; font-weight: 700; color: var(--fg);
+  }
+  #model-trigger.ultra {
+    border-color: #FFE29C;
+    background: linear-gradient(135deg, rgba(238,130,171,0.24), rgba(226,196,138,0.22));
+    color: #FFE9B3; box-shadow: 0 0 16px rgba(238,130,171,0.38);
+  }
+  .comp-r1-right { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--muted); }
+  .send-orb {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: linear-gradient(135deg, #FFFDF8, #F1D399);
+    color: #1A1422; display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 14px;
+    box-shadow: 0 0 14px rgba(241,211,153,0.45);
+  }
+  .comp-row2 {
+    display: flex; align-items: center; gap: 8px; padding-top: 6px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .c2-pill {
+    height: 23px; padding: 0 9px; border-radius: 999px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10);
+    font-size: 11px; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .c2-pill.mem { border-color: rgba(110, 231, 183, 0.42); color: #7EEBC0; }
+  .c2-pill.vial {
+    border-color: rgba(143, 217, 247, 0.44); color: #A8E5FF;
+    background: rgba(143, 217, 247, 0.12); font-weight: 700;
+  }
+
+  /* =========================================================
+     REAL HORIZONTAL DUAL-WHEEL ASTROLABE (Verbatim patch/fatuiPreload.js!)
+     ========================================================= */
+  #real-model-menu {
+    position: absolute; left: 26px; bottom: 86px; width: 374px; z-index: 48;
+    border-radius: 18px; padding: 8px 8px 10px;
+    background: linear-gradient(155deg, rgba(13, 18, 36, 0.96), rgba(16, 13, 30, 0.97));
+    border: 1.5px solid rgba(226, 196, 138, 0.36);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255,255,255,0.14);
+    backdrop-filter: blur(24px);
+    overflow: hidden;
+    opacity: 0; transform: translateY(14px) scale(0.96); pointer-events: none;
+  }
+  #real-model-menu::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2.5px;
+    background: linear-gradient(90deg, #8FD9F7, #EE82AB, #E2C48A, #8FD9F7);
+  }
+  #real-model-menu[data-ultra="1"] {
+    border-color: #FFE29C;
+    background: linear-gradient(142deg, rgba(30, 14, 48, 0.97), rgba(22, 12, 34, 0.98) 48%, rgba(56, 20, 38, 0.97));
+    box-shadow: 0 24px 66px rgba(0,0,0,0.72), 0 0 38px rgba(238,130,171,0.42), 0 0 64px rgba(255,216,136,0.24);
+  }
+  .so-mm-banner {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 10px 4px; font-size: 11.5px; font-weight: 800;
+    color: #F4DCA8; letter-spacing: 0.4px;
+  }
+  .so-mm-banner-sub {
+    padding: 1px 8px; border-radius: 99px; font-size: 10.5px;
+    background: rgba(143,217,247,0.16); color: #B9ECFF;
+  }
+  .so-ultra-pill {
+    padding: 1px 9px; border-radius: 99px; font-size: 10.5px; font-weight: 900;
+    background: linear-gradient(135deg, #FFE29C, #EE82AB); color: #1A0B18;
+    box-shadow: 0 0 14px rgba(255,226,156,0.75);
+  }
+  .so-ratchet-panel {
+    position: relative; margin: 5px 4px 8px; padding: 11px 12px 12px;
+    border: 1px solid rgba(226,196,138,0.28); border-radius: 14px;
+    background: linear-gradient(142deg, rgba(13, 20, 44, 0.92), rgba(16, 13, 32, 0.94) 52%, rgba(36, 18, 36, 0.90));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 20px rgba(0,0,0,0.36);
+    overflow: hidden;
+  }
+  .so-ratchet-panel[data-ultra="1"] {
+    border: 1.5px solid #FFE29C;
+    background: linear-gradient(138deg, rgba(32,16,52,0.95), rgba(24,13,38,0.97) 46%, rgba(62,24,42,0.95));
+    box-shadow: inset 0 1px 0 rgba(255,244,210,0.42), 0 0 26px rgba(238,130,171,0.36);
+  }
+  .so-ultra-sweep {
+    position: absolute; inset: 0; width: 42%; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,236,186,0.24), rgba(238,130,171,0.18), transparent);
+  }
+  .so-wheel-group + .so-wheel-group {
+    margin-top: 12px; padding-top: 11px; border-top: 1px dashed rgba(226,196,138,0.26);
+  }
+  .so-ratchet-head {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 11.5px;
+  }
+  .so-ratchet-title { font-weight: 700; color: #E2C48A; display: inline-flex; align-items: center; gap: 5px; }
+  .so-ratchet-hint { font-size: 9.8px; color: rgba(212,222,248,0.58); font-weight: 500; }
+  .so-ratchet-val-wrap { display: inline-flex; align-items: center; gap: 6px; }
+  .so-ratchet-val { font-weight: 700; font-size: 11px; color: #B9ECFF; }
+  .so-wheel-group[data-kind="effort"][data-tier="2"] .so-ratchet-val { color: #F5D799; }
+  .so-wheel-group[data-kind="effort"][data-tier="3"] .so-ratchet-val { color: #FFE19C; text-shadow: 0 0 12px rgba(238,130,171,0.85); }
+  .so-ratchet-apply-btn {
+    display: none; align-items: center; height: 19px; padding: 0 8px; border-radius: 99px;
+    background: linear-gradient(135deg, #8FD9F7, #EE82AB); color: #120B18;
+    font-size: 10px; font-weight: 800; box-shadow: 0 0 10px rgba(143,217,247,0.58);
+  }
+  .so-ratchet-apply-btn.show { display: inline-flex; }
+  .so-ratchet-track {
+    position: relative; height: 28px; border-radius: 999px;
+    background: linear-gradient(180deg, rgba(5,9,20,0.95), rgba(12,18,36,0.90));
+    border: 1px solid rgba(255,255,255,0.14);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 13px;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.62);
+  }
+  .so-ratchet-track::before {
+    content: ""; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 4px; opacity: 0.44;
+    background: repeating-linear-gradient(90deg, #E2C48A 0px, #E2C48A 1px, transparent 1px, transparent 8px);
+  }
+  .so-ratchet-fill {
+    position: absolute; left: 2px; top: 2px; bottom: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, rgba(143,217,247,0.54), rgba(238,130,171,0.68) 55%, rgba(226,196,138,0.86));
+  }
+  .so-wheel-group[data-kind="model"] .so-ratchet-fill {
+    background: linear-gradient(90deg, rgba(114,198,255,0.54), rgba(182,138,255,0.60) 50%, rgba(238,130,171,0.76));
+  }
+  .so-ratchet-dot {
+    position: relative; z-index: 2; width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(226,196,138,0.38);
+  }
+  .so-ratchet-dot.on { background: #FFF8EC; transform: scale(1.3); box-shadow: 0 0 9px rgba(255,248,232,0.85); }
+  .so-ratchet-thumb {
+    position: absolute; top: 50%; width: 26px; height: 26px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #FFFFFF, #FCE9CA 46%, #EE82AB 100%);
+    border: 1.5px solid #FFF9EE;
+    box-shadow: 0 0 15px rgba(238,130,171,0.88), 0 0 26px rgba(143,217,247,0.54);
+    z-index: 4; display: flex; align-items: center; justify-content: center;
+    font-size: 12.5px; font-weight: 800; color: #140D18;
+  }
+  .so-ratchet-thumb::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 35px; height: 35px;
+    border-radius: 50%; border: 1.2px dashed rgba(255, 226, 156, 0.72);
+    transform: translate(-50%, -50%) rotate(var(--orbit, 0deg));
+  }
+  .so-ratchet-labels {
+    display: flex; justify-content: space-between; margin-top: 6px; padding: 0 4px;
+    font-size: 10.5px; color: rgba(212,222,248,0.56);
+  }
+  .so-ratchet-labels span.on { color: #FFF4DC; font-weight: 800; }
+  .so-mm-rows { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
+  .so-mm-row {
+    height: 30px; padding: 0 10px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: rgba(226,234,255,0.82);
+    border: 1px solid transparent;
+  }
+  .so-mm-row.active { background: rgba(226,196,138,0.12); border-color: rgba(226,196,138,0.34); color: #FFF8EC; }
+  .so-mm-row.staged {
+    background: rgba(143,217,247,0.18); border-color: #8FD9F7; color: #E8F9FF;
+    box-shadow: 0 0 12px rgba(143,217,247,0.32);
+  }
+
+  /* =========================================================
+     ANCHORED 3D FROST-MOON ALCHEMY CONTEXT VIAL (Beside Vial Pill!)
+     ========================================================= */
+  #vial-pop {
+    position: absolute; left: 422px; bottom: 86px; width: 224px; z-index: 48;
+    border-radius: 18px; padding: 14px 14px 12px;
+    background: linear-gradient(155deg, rgba(13, 20, 42, 0.96), rgba(18, 14, 34, 0.97));
+    border: 1.5px solid rgba(143, 217, 247, 0.50);
+    box-shadow: 0 20px 52px rgba(0,0,0,0.62), 0 0 26px rgba(143,217,247,0.22);
+    backdrop-filter: blur(22px);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    opacity: 0; transform: translateY(14px) scale(0.94); pointer-events: none;
+  }
+  .vial-title { width: 100%; display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 800; color: #A8E5FF; }
+  .vial-tube {
+    position: relative; width: 72px; height: 126px; border-radius: 26px 26px 32px 32px;
+    border: 2px solid rgba(255,255,255,0.34);
+    background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(10,14,28,0.72));
+    overflow: hidden;
+    box-shadow: inset 0 0 16px rgba(143,217,247,0.22), 0 8px 22px rgba(0,0,0,0.45);
+  }
+  .vial-glass-hi {
+    position: absolute; left: 8px; top: 10px; bottom: 14px; width: 9px; border-radius: 99px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.46), rgba(255,255,255,0.06));
+    z-index: 5; pointer-events: none;
+  }
+  .vial-pct {
+    position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 900; color: #FFF; text-shadow: 0 2px 10px rgba(0,0,0,0.75);
+  }
+  .vial-cache {
+    width: 100%; padding: 6px 10px; border-radius: 10px;
+    background: rgba(110,231,183,0.12); border: 1px solid rgba(110,231,183,0.34);
+    font-size: 11px; color: #8EF0CA; text-align: center; font-weight: 700;
+  }
+
+  /* =========================================================
+     ABC QUICK-REPLY POPOVER (Above Composer Pets!)
+     ========================================================= */
+  #abc-pop {
+    position: absolute; right: 16px; bottom: 148px; width: 332px; z-index: 46;
+    border-radius: 16px; padding: 12px 13px;
+    background: linear-gradient(155deg, rgba(16, 20, 38, 0.96), rgba(24, 15, 34, 0.97));
+    border: 1.5px solid rgba(238, 130, 171, 0.52);
+    box-shadow: 0 20px 52px rgba(0,0,0,0.62), 0 0 24px rgba(238,130,171,0.26);
+    opacity: 0; transform: translateY(12px) scale(0.95); pointer-events: none;
+  }
+  .abc-hd { font-size: 11.5px; font-weight: 800; color: #F5A3C3; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .abc-opt {
+    padding: 8px 10px; border-radius: 10px; margin-bottom: 6px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+    font-size: 12px; color: #EAEFFF; display: flex; gap: 8px; align-items: flex-start;
+  }
+  .abc-opt.picked {
+    background: linear-gradient(135deg, rgba(143,217,247,0.22), rgba(238,130,171,0.22));
+    border-color: #FFE29C; box-shadow: 0 0 14px rgba(238,130,171,0.38);
+  }
+  .abc-key {
+    width: 19px; height: 19px; border-radius: 6px; flex-shrink: 0;
+    background: linear-gradient(135deg, #8FD9F7, #EE82AB); color: #120B18;
+    font-weight: 900; font-size: 11px; display: flex; align-items: center; justify-content: center;
+  }
+
+  /* =========================================================
+     RIGHT STUDIO DRAWER + LEFT WORKBENCH DRAWER + BELL DROPDOWN + WIN11 TOAST
+     ========================================================= */
+  #studio-drawer {
+    position: absolute; top: 54px; right: 20px; width: 342px; z-index: 44;
+    border-radius: 18px; padding: 16px;
+    background: linear-gradient(155deg, rgba(15, 19, 36, 0.96), rgba(22, 15, 32, 0.97));
+    border: 1.5px solid rgba(226, 196, 138, 0.42);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    backdrop-filter: blur(22px);
+    opacity: 0; transform: translateX(34px); pointer-events: none;
+  }
+  .st-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .st-hd h4 { font-size: 14px; font-weight: 800; color: #F5DCA2; }
+  .st-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .st-mbtn {
+    padding: 8px 6px; border-radius: 10px; text-align: center; font-size: 11.5px; font-weight: 700;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); color: #DCE6FF;
+  }
+  .st-mbtn.on {
+    background: linear-gradient(135deg, rgba(143,217,247,0.22), rgba(226,196,138,0.22));
+    border-color: #FFE29C; color: #FFF9EB;
+  }
+  .st-wp-preview {
+    height: 116px; border-radius: 12px; overflow: hidden; position: relative;
+    border: 1px solid rgba(226,196,138,0.30); margin-bottom: 10px;
+    background-size: cover; background-position: center 22%;
+  }
+  .st-wp-tag {
+    position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 99px;
+    background: rgba(10,12,24,0.82); font-size: 10.5px; color: #8FD9F7; font-weight: 700;
+  }
+  .st-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .st-act {
+    padding: 8px 10px; border-radius: 10px; font-size: 11.5px; font-weight: 700; text-align: center;
+    background: rgba(143,217,247,0.14); border: 1px solid rgba(143,217,247,0.34); color: #D8F4FF;
+  }
+  .st-act.we {
+    background: linear-gradient(135deg, rgba(238,130,171,0.22), rgba(226,196,138,0.22));
+    border-color: rgba(226,196,138,0.48); color: #FFF1D0;
+  }
+  #we-toast {
+    margin-top: 9px; padding: 7px 10px; border-radius: 9px;
+    background: rgba(110,231,183,0.15); border: 1px solid rgba(110,231,183,0.44);
+    font-size: 11px; color: #96F5CE; font-weight: 700;
+    opacity: 0; transform: translateY(6px);
+  }
+  #we-toast.show { opacity: 1; transform: translateY(0); }
+
+  #wb-drawer {
+    position: absolute; top: 54px; left: 16px; width: 326px; z-index: 42;
+    border-radius: 18px; padding: 15px 16px;
+    background: linear-gradient(155deg, rgba(14, 19, 36, 0.96), rgba(18, 14, 32, 0.97));
+    border: 1.5px solid rgba(143, 217, 247, 0.44);
+    box-shadow: 0 22px 56px rgba(0,0,0,0.62);
+    backdrop-filter: blur(22px);
+    opacity: 0; transform: translateX(-32px); pointer-events: none;
+  }
+  .wbd-hd { font-size: 13.5px; font-weight: 800; color: #9EE3FF; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .mem-card {
+    padding: 9px 11px; border-radius: 11px; margin-bottom: 8px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(226,196,138,0.22);
+    font-size: 11.8px; line-height: 1.5; color: #E4ECFF;
+  }
+  .mem-card b { color: #FFE29C; display: block; margin-bottom: 2px; font-size: 11px; }
+  #mem-new {
+    border-color: #8FD9F7; background: rgba(143,217,247,0.14);
+    opacity: 0; transform: translateY(8px);
+  }
+  #mem-new.show { opacity: 1; transform: translateY(0); }
+  .hana-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .hana-chip {
+    padding: 3px 9px; border-radius: 99px; font-size: 10.8px; font-weight: 700;
+    background: rgba(238,130,171,0.14); border: 1px solid rgba(238,130,171,0.34); color: #F7B4CE;
+  }
+
+  /* Bottom-Right Floating Status Pills (exact screenshot!) */
+  #br-pills {
+    position: absolute; right: 20px; bottom: 62px; z-index: 28;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .br-pill {
+    height: 32px; padding: 0 13px; border-radius: 999px;
+    background: rgba(15, 18, 30, 0.90); border: 1px solid rgba(226,196,138,0.34);
+    color: #EAEFFF; font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.42);
+  }
+  .br-pill.studio {
+    border-color: rgba(238,130,171,0.52);
+    background: linear-gradient(135deg, rgba(22,18,36,0.94), rgba(40,20,38,0.94));
+    color: #FFE29C;
+  }
+
+  /* Windows 11 Native System Toast (Bottom-Right above pills) */
+  #win11-toast {
+    position: absolute; right: 22px; bottom: 108px; width: 368px; z-index: 54;
+    border-radius: 14px; padding: 14px 16px;
+    background: rgba(28, 30, 42, 0.96);
+    border: 1px solid rgba(255,255,255,0.16);
+    box-shadow: 0 22px 54px rgba(0,0,0,0.72), 0 0 26px rgba(238,130,171,0.22);
+    backdrop-filter: blur(26px);
+    display: flex; gap: 12px; align-items: center;
+    opacity: 0; transform: translateX(48px); pointer-events: none;
+  }
+  #win11-toast img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; border: 1.5px solid #E2C48A; }
+  .wt-app { font-size: 10.5px; color: #8FD9F7; font-weight: 700; margin-bottom: 2px; }
+  .wt-title { font-size: 13px; font-weight: 800; color: #FFF; margin-bottom: 2px; }
+  .wt-body { font-size: 11.8px; color: rgba(225,232,250,0.76); }
+
+  /* Bell Action Center Dropdown */
+  #bell-panel {
+    position: absolute; left: 50%; top: 50px; transform: translateX(-50%) translateY(-8px);
+    width: 344px; z-index: 52; border-radius: 16px; padding: 13px 14px;
+    background: rgba(15, 19, 36, 0.96); border: 1.5px solid rgba(226,196,138,0.38);
+    box-shadow: 0 20px 54px rgba(0,0,0,0.68);
+    opacity: 0; pointer-events: none;
+  }
+  .bp-hd { font-size: 12px; font-weight: 800; color: #FFE29C; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .bp-item {
+    padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.05);
+    border-left: 3px solid #EE82AB; font-size: 11.8px; color: #EEF3FF; margin-bottom: 6px;
+  }
+  .bp-item span { display: block; font-size: 10.5px; color: rgba(212,222,248,0.62); margin-top: 2px; }
+
+  /* Fake Cursor for natural Screen-Studio clicks */
+  #cursor {
+    position: absolute; left: 960px; top: 540px; width: 26px; height: 26px; z-index: 80;
+    pointer-events: none; opacity: 0;
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.65));
+  }
+  #click-ring {
+    position: absolute; width: 42px; height: 42px; border-radius: 50%; z-index: 79;
+    border: 2.5px solid #FFE29C; pointer-events: none; opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+
+  /* =========================================================
+     BOTTOM CINEMATIC SUBTITLE BAR (Outside #cam so always crisp 1080p!)
+     ========================================================= */
+  #hud-bar {
+    position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 120;
+    max-width: 1140px; padding: 6px 18px; border-radius: 999px;
+    background: rgba(8, 11, 22, 0.84);
+    border: 1px solid rgba(226, 196, 138, 0.36);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+    display: flex; align-items: center; gap: 14px;
+    pointer-events: none;
+  }
+  #hud-badge {
+    padding: 3px 11px; border-radius: 999px; flex-shrink: 0;
+    background: linear-gradient(135deg, #8FD9F7, #EE82AB);
+    color: #100918; font-size: 12px; font-weight: 900; letter-spacing: 0.4px;
+  }
+  #hud-text { font-size: 14px; font-weight: 600; color: #F5F7FF; letter-spacing: 0.3px; white-space: nowrap; }
+
+  /* Subtle Final Open-Source Banner (last 2s over live desktop) */
+  #outro-veil {
+    position: fixed; inset: 0; z-index: 115;
+    background: radial-gradient(60% 60% at 50% 50%, rgba(10,13,26,0.72), rgba(6,8,16,0.92));
+    backdrop-filter: blur(10px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    opacity: 0; pointer-events: none;
+  }
+  .ov-hero {
+    font-size: 64px; font-weight: 900; letter-spacing: 5px;
+    background: linear-gradient(90deg, #9EE3FF, #F7A3C4 50%, #FFE29C);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .ov-cn { font-size: 26px; font-weight: 800; letter-spacing: 6px; color: #F2F5FF; }
+  .ov-pills { display: flex; gap: 12px; margin-top: 6px; }
+  .ov-pill {
+    padding: 6px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(226,196,138,0.42); color: #FFE8B5;
+  }
+</style>
+</head>
+<body data-mode="dark">
+<div id="cam">
+  <!-- ======================== 1:1 LIVE ANTIGRAVITY × SHAOOU DESKTOP ======================== -->
+  <div id="desktop">
+    <!-- Left Sidebar (exact screenshot layout) -->
+    <aside id="sidebar">
+      <div class="sb-top">
+        <span class="sb-logo">
+          <svg width="17" height="17" viewBox="0 0 180 180" fill="none"><path d="M144 149C152 155 163 151 153 141C122 111 128 28 90 28C51 28 58 111 27 141C16 152 28 155 35 149C65 129 63 95 90 95C117 95 115 129 144 149Z" fill="currentColor"/></svg>
+          <span style="font-size:10px;opacity:.6">▾</span>
+        </span>
+        <span>◫</span><span>←</span><span style="opacity:.45">→</span><span>🔍</span>
+      </div>
+      <div class="sb-new"><span class="st">✦</span><span>+</span><span>新建对话</span></div>
+      <div class="sb-nav-item"><span class="ic">🕒</span><span>自动化</span></div>
+      <div class="sb-nav-item"><span class="ic">⊞</span><span>插件</span></div>
+
+      <div class="sb-sec-title"><span>▾</span><span>✦ 少偶工作台</span></div>
+      <div class="wb-row"><span class="l"><span class="ic">📁</span>工作区文件</span></div>
+      <div class="wb-row"><span class="l"><span class="ic">📝</span>小黑板便签</span></div>
+      <div class="wb-row" id="wb-row-hana"><span class="l"><span class="ic">✦</span>小花技能桥接</span><span class="wb-badge">64</span></div>
+      <div class="wb-row" id="wb-row-mem"><span class="l"><span class="ic">☾</span>角色与记忆</span><span class="wb-badge">开</span></div>
+      <div class="wb-row"><span class="l"><span class="ic">⎇</span>Git 审查台</span></div>
+      <div class="wb-row"><span class="l"><span class="ic">◈</span>Quest 与待办</span></div>
+      <div class="wb-row"><span class="l"><span class="ic">›_</span>终端与指令</span></div>
+      <div class="wb-row"><span class="l"><span class="ic">▤</span>对话导航导出</span></div>
+
+      <div class="sb-grp">运行中</div>
+      <div class="sb-chat"><span class="nm">Vite 6 前端性能优化实验</span><span class="sb-dot run" id="sb-run-dot"></span></div>
+
+      <div class="sb-grp">未读</div>
+      <div class="sb-chat"><span class="nm">星轨粒子 Shader 渲染管线</span><span class="sb-dot"></span></div>
+      <div class="sb-chat"><span class="nm">枫丹奇械交互组件规范</span><span class="sb-dot"></span></div>
+
+      <div class="sb-grp">空闲</div>
+      <div class="sb-chat active"><span class="nm">ShaoOu Prism 开源主工程</span><span class="tm">刚刚</span></div>
+      <div class="sb-chat"><span class="nm">React 19 并发状态机重构</span><span class="tm">6 小时前</span></div>
+      <div class="sb-chat"><span class="nm">TypeScript 异步调度框架</span><span class="tm">3 天前</span></div>
+
+      <div class="sb-foot"><span>⚙</span><span>设置</span></div>
+    </aside>
+
+    <!-- Full-Bleed Wallpaper Stage -->
+    <main id="stage">
+      <div class="wp-layer" id="wp-a"></div>
+      <div class="wp-layer" id="wp-b"></div>
+      <div class="wp-layer" id="wp-c"></div>
+      <div id="wp-veil"></div>
+
+      <!-- Top Header Bar -->
+      <header id="topbar">
+        <div class="tb-crumb"><span>演示工作区 /</span> ShaoOu Prism 开源主工程</div>
+        <div class="tb-win"><span>⋮</span><span>◫</span><span>—</span><span>□</span><span>×</span></div>
+      </header>
+
+      <!-- Centered Real-Artist Muse Dynamic Island -->
+      <div id="island">
+        <div id="island-medal"><img id="island-img" src="../shaoou-theme/assets/island-anim/idle.webp" alt="Muse" /></div>
+        <span id="island-text">✦ 少偶 · 上轮耗时 1.3s</span>
+        <div class="isl-bell" id="isl-bell">🔔<span id="bell-dot">1</span></div>
+      </div>
+
+      <!-- Bell Action Center Dropdown -->
+      <div id="bell-panel">
+        <div class="bp-hd"><span>✦ 霜月星讯 · 通知中心</span><span style="color:#8FD9F7;font-size:10.5px;">Win11 同步开</span></div>
+        <div class="bp-item">✓ Vite 6 前端性能优化实验 · 已完成<span>刚刚 · 点击立刻切回该会话</span></div>
+        <div class="bp-item" style="border-left-color:#8FD9F7;">✦ ShaoOu Auto-Heal · 主题健康<span>已适配 Antigravity v2.43.1</span></div>
+      </div>
+
+      <!-- Left Workbench Slide Drawer (Role + Dual-Layer Memory + 64 Hana Skills) -->
+      <div id="wb-drawer">
+        <div class="wbd-hd"><span>☾ 角色与双层长期记忆</span><span style="font-size:10.5px;color:#7EEBC0;">跨会话自动同步</span></div>
+        <div class="mem-card"><b>📌 置顶全局偏好（永不遗忘）</b>坚持原生画风与官方立绘，拒绝 AI 改图重绘；保持零闪烁流畅体验。</div>
+        <div class="mem-card"><b>☾ 角色人设锚点</b>哥伦比娅（月矩力轻语）× 桑多涅（枫丹奇械评审），双席只读不改动源码。</div>
+        <div class="mem-card" id="mem-new"><b>✦ 新写入记忆（刚刚）</b>默认开启「霜月星盘开屏动画」与「Win11 后台任务通知弹窗」。</div>
+        <div style="margin-top:10px;font-size:11.5px;font-weight:800;color:#F5A3C3;">✦ 本地小花技能桥接（64 项零配置直连）</div>
+        <div class="hana-grid">
+          <span class="hana-chip">🎨 主题工坊</span><span class="hana-chip">🧭 架构巡检</span>
+          <span class="hana-chip">📦 Git Worktree</span><span class="hana-chip">🔍 语义检索</span>
+          <span class="hana-chip">⚡ 自动化流水线</span><span class="hana-chip">+59 项</span>
+        </div>
+      </div>
+
+      <!-- Centered Translucent Dark-Frosted Chat Column -->
+      <section id="chat-col">
+        <div class="chat-prose">
+          <ul>
+            <li><b>左侧 · 少女（哥伦比娅）霜月浮卡</b>：解读这段代码的核心用处与最终实现的效果。</li>
+            <li><b>右侧 · 木偶（桑多涅）黄铜浮卡</b>：点评代码的结构优点、工程设计亮点与可读性细节。</li>
+            <li><b>安全与交互</b>：100% 仅绘制在对话区屏幕浮层（不会修改任何源码文件），点击 <span class="chat-pill-inline">✦ 少偶解说</span> 或 <span class="chat-pill-inline">▾ 折叠</span> 立刻体验。</li>
+          </ul>
+        </div>
+
+        <div class="code-bar">
+          <span class="cb-tag">✦ CODE · 24 行 · JavaScript</span>
+          <div class="cb-btns">
+            <span class="cb-btn" id="btn-spot">✦ 少偶解说</span>
+            <span class="cb-btn">📋 复制</span>
+            <span class="cb-btn" id="btn-fold">▾ 折叠</span>
+          </div>
+        </div>
+        <div class="code-box" id="code-box">
+          <div class="code-head"><span>javascript</span><span>@ ⧉</span></div>
+          <div class="code-pre"><span class="cm">// ✦ ShaoOu Prism v9.5 · 双席只读浮空代码解说演示</span>
+<span class="kw">export async function</span> <span class="fn">syncPrismSpotlight</span>(blockEl, { lang = <span class="str">'javascript'</span> } = {}) {
+  <span class="kw">const</span> lines = (blockEl.innerText || <span class="str">''</span>).trim().split(<span class="str">/\r?\n/</span>);
+  <span class="kw">if</span> (lines.length &lt; <span class="num">8</span>) <span class="kw">return null</span>;
+
+  <span class="kw">const</span> anchor = blockEl.getBoundingClientRect();
+  <span class="kw">const</span> payload = {
+    language: lang, lineCount: lines.length,
+    columbinaSide: { x: Math.max(<span class="num">16</span>, anchor.left - <span class="num">276</span>), role: <span class="str">'purpose-and-effect'</span> },
+    sandroneSide:  { x: Math.min(window.innerWidth - <span class="num">276</span>, anchor.right + <span class="num">16</span>), role: <span class="str">'strengths'</span> },
+    readOnlyOverlay: <span class="kw">true</span>, <span class="cm">// 纯屏幕浮层，绝不改动任何源文件</span>
+  };
+  <span class="kw">return</span> Object.freeze(payload);
+}</div>
+          <div id="code-fold-curtain"><span class="fold-pill">▸ 展开全部 24 行</span></div>
+        </div>
+
+        <div id="user-reply-bubble">✦ 保持当前三栏通透布局，并开启 ULTRA 推理星盘与双席官方立绘解说。</div>
+      </section>
+
+      <!-- Official HoYoverse Standee Floating Code Spotlight (LEFT & RIGHT open wallpaper margins!) -->
+      <aside class="spot-panel" id="spot-left">
+        <img class="spot-standee" src="../shaoou-theme/assets/spotlight-columbina.png" alt="Columbina" />
+        <div class="spot-hd"><span>☾ 哥伦比娅 · 用途与效果</span><span style="font-size:10px;opacity:.75;">月矩力感知</span></div>
+        <div class="spot-sec">
+          <h5>✦ 这段代码的用处</h5>
+          核心入口 <code>syncPrismSpotlight</code>：实时测算代码块锚点坐标，只读挂载左右双席解说浮卡。
+        </div>
+        <div class="spot-sec">
+          <h5>☾ 最终实现的效果</h5>
+          异步解析并冻结返回对象，保证渲染流畅不卡顿，绝不改写原文件。
+        </div>
+        <div class="spot-quote">「月矩力已把这段代码的脉络轻轻抚平……它只浮在屏幕之上，不会惊动你的原文件哦。」</div>
+        <div class="spot-foot"><span>官方原画 · 100% 屏幕浮层</span><span>Esc 收起</span></div>
+      </aside>
+
+      <aside class="spot-panel" id="spot-right">
+        <img class="spot-standee" src="../shaoou-theme/assets/spotlight-sandrone.png" alt="Sandrone" />
+        <div class="spot-hd"><span>⚙ 桑多涅 · 优点与评审</span><span style="font-size:10px;opacity:.75;">解算完毕</span></div>
+        <div class="spot-sec">
+          <h5>⚙ 核心优点与设计亮点</h5>
+          • 模块边界清晰，仅暴露单一纯函数接口<br/>
+          • <code>Object.freeze</code> 防止外部意外篡改状态<br/>
+          • 视口边界自适配，窄屏下也不会溢出遮挡
+        </div>
+        <div class="spot-quote">「哼，结构倒是挺工整的，发条咬合得严丝合缝——好好看清楚了，这才算合格的奇械作品。」</div>
+        <div class="spot-foot"><span>仅浮空展示 · 不修改原文件</span><span style="color:#FFE29C;">✦ 让 AI 深入讲解</span></div>
+      </aside>
+
+      <!-- Upper-Right Floating Overview Card (exact screenshot!) -->
+      <aside id="overview-card">
+        <div class="ov-title">概览</div>
+        <div class="ov-row"><span class="l">📄 文件</span></div>
+        <div class="ov-row"><span class="l">🌐 浏览器</span></div>
+        <div class="ov-row"><span class="l">🧩 插件</span><span style="color:var(--gold);font-weight:700;">ShaoOu v9.5</span></div>
+        <div class="ov-sep"></div>
+        <div class="ov-sub">后台任务 &nbsp; 50</div>
+        <div class="ov-sub">产物 &nbsp; 1</div>
+        <div class="ov-file">&lt;/&gt; &nbsp; ShaoOu Prism v9.5</div>
+        <div class="ov-sep"></div>
+        <div class="ov-sub">已上传的文件 &nbsp; 4</div>
+        <div class="ov-file">📄 &nbsp; theme-pack.json</div>
+        <div class="ov-file">🖼 &nbsp; spotlight-columbina.png</div>
+        <div class="ov-file">🖼 &nbsp; spotlight-sandrone.png</div>
+      </aside>
+
+      <!-- Right Studio Drawer (Slides over right edge when clicking ✦ 少偶) -->
+      <aside id="studio-drawer">
+        <div class="st-hd"><h4>✦ 少偶调音台 · Studio v9.5</h4><span style="font-size:11px;color:#8FD9F7;">0 闪烁热切</span></div>
+        <div class="st-modes">
+          <div class="st-mbtn on" id="mode-dark">☾ 霜月极夜</div>
+          <div class="st-mbtn" id="mode-warm">⚙ 枫丹暖炭</div>
+          <div class="st-mbtn" id="mode-light">☀ 白昼茶室</div>
+        </div>
+        <div class="st-wp-preview" id="st-wp-prev" style="background-image:url('../shaoou-theme/assets/hero-slides/01_daily_12645035.jpg');">
+          <span class="st-wp-tag" id="st-wp-label">✦ 严格纯度每日抓图 · 2K 原画 1/5</span>
+        </div>
+        <div class="st-actions">
+          <div class="st-act" id="btn-wp-next">🔄 立即抓新壁纸</div>
+          <div class="st-act we" id="btn-we-export">💾 导出 Wallpaper Engine</div>
+        </div>
+        <div id="we-toast">✓ 已一键导出至 Steam Wallpaper Engine 项目库！</div>
+      </aside>
+
+      <!-- Right-Edge Minimap Rail -->
+      <div id="minimap-rail">
+        <span class="mm-dot"></span><span class="mm-dot"></span><span class="mm-dot on"></span>
+        <span class="mm-dot"></span><span class="mm-dot"></span><span class="mm-dot"></span>
+      </div>
+
+      <!-- Bottom Centered Gemini Prism Composer -->
+      <div id="composer-wrap">
+        <!-- Sculpted Snow-Drift Wave Trim -->
+        <svg class="snow-rim" viewBox="0 0 710 16" preserveAspectRatio="none">
+          <path d="M0 16 Q45 3 105 9 T225 7 T355 10 T485 6 T605 9 T710 16 Z" fill="rgba(236, 245, 255, 0.92)"/>
+        </svg>
+        <div class="comp-top-pill">☾ III · 霜月奇械 · VII ⚙</div>
+        <div id="suggest-pill">✦ 建议</div>
+        <div id="pets-perch">
+          <img class="pet-img" id="pet-col" src="../shaoou-theme/assets/pet-col-wink.png" alt="Columbina Pet" />
+          <img class="pet-img" id="pet-san" src="../shaoou-theme/assets/pet-san-idle.png" alt="Sandrone Pet" />
+          <span id="pet-heart">💕</span>
+        </div>
+
+        <!-- ABC Quick-Reply Popover -->
+        <div id="abc-pop">
+          <div class="abc-hd"><span>✦ 双桌宠提炼 · 快捷回复选项卡</span><span style="opacity:.7;">免打字直发</span></div>
+          <div class="abc-opt"><span class="abc-key">A</span><span>仅折叠长代码，先帮我快速排查边界异常</span></div>
+          <div class="abc-opt" id="abc-opt-b"><span class="abc-key">B</span><span>保持三栏通透布局，开启 ULTRA 星盘与双席解说</span></div>
+          <div class="abc-opt"><span class="abc-key">C</span><span>把本次优化一键导出为可分享的 Theme Pack</span></div>
+        </div>
+
+        <!-- REAL HORIZONTAL DUAL-WHEEL ASTROLABE (Verbatim patch/fatuiPreload.js!) -->
+        <div id="real-model-menu">
+          <div class="so-mm-banner" id="mm-banner">
+            <span>✦ 霜月双轮星盘 · 模型与推演</span>
+            <span class="so-mm-banner-sub">Gemini Neon</span>
+          </div>
+          <div class="so-ratchet-panel" id="ratchet-panel">
+            <div class="so-ultra-sweep" id="ultra-sweep"></div>
+            <!-- Wheel 1: Model Wheel (Horizontal Ratchet!) -->
+            <div class="so-wheel-group" data-kind="model">
+              <div class="so-ratchet-head">
+                <span class="so-ratchet-title">✦ 星盘模型轮 <span class="so-ratchet-hint">暂存不闪关</span></span>
+                <span class="so-ratchet-val-wrap">
+                  <span class="so-ratchet-val" id="mw-val">Gemini Neon</span>
+                  <span class="so-ratchet-apply-btn" id="mw-apply">✓ 应用</span>
+                </span>
+              </div>
+              <div class="so-ratchet-track">
+                <div class="so-ratchet-fill" id="mw-fill" style="width:36%;"></div>
+                <span class="so-ratchet-dot on"></span>
+                <span class="so-ratchet-dot on" id="mw-d1"></span>
+                <span class="so-ratchet-dot" id="mw-d2"></span>
+                <span class="so-ratchet-dot" id="mw-d3"></span>
+                <span class="so-ratchet-thumb" id="mw-thumb" style="left:36%;">✦</span>
+              </div>
+              <div class="so-ratchet-labels">
+                <span>Flash</span><span class="on" id="mw-l1">Neon</span><span id="mw-l2">Pro</span><span>Orch</span>
+              </div>
+            </div>
+
+            <!-- Wheel 2: Effort Wheel (Horizontal Ratchet with ULTRA Overdrive!) -->
+            <div class="so-wheel-group" id="effort-grp" data-kind="effort" data-tier="2">
+              <div class="so-ratchet-head">
+                <span class="so-ratchet-title">⚙ 霜月推理轮 <span class="so-ratchet-hint">选定自动收起</span></span>
+                <span class="so-ratchet-val-wrap">
+                  <span class="so-ratchet-val" id="ew-val">霜月深思 · 高</span>
+                </span>
+              </div>
+              <div class="so-ratchet-track">
+                <div class="so-ratchet-fill" id="ew-fill" style="width:64%;"></div>
+                <span class="so-ratchet-dot on"></span>
+                <span class="so-ratchet-dot on"></span>
+                <span class="so-ratchet-dot on"></span>
+                <span class="so-ratchet-dot" id="ew-d3"></span>
+                <span class="so-ratchet-thumb" id="ew-thumb" style="left:64%;">⚙</span>
+              </div>
+              <div class="so-ratchet-labels">
+                <span>轻</span><span>均</span><span class="on" id="ew-l2">深</span><span id="ew-l3">极·ULTRA</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Native Antigravity Model Rows underneath inside same menu -->
+          <div class="so-mm-rows">
+            <div class="so-mm-row"><span>✦ Gemini Flash</span><span style="opacity:.55;font-size:11px;">极速</span></div>
+            <div class="so-mm-row active" id="mm-row-neon"><span>✦ Gemini Neon</span><span style="color:#E2C48A;font-size:11px;">当前</span></div>
+            <div class="so-mm-row" id="mm-row-pro"><span>✦ Gemini Pro</span><span id="mm-row-pro-tag" style="opacity:.55;font-size:11px;">旗舰</span></div>
+            <div class="so-mm-row"><span>✦ Orchestrator</span><span style="opacity:.55;font-size:11px;">编排</span></div>
+          </div>
+        </div>
+
+        <!-- Anchored 3D Frost-Moon Alchemy Context Vial (Right beside Context Vial pill!) -->
+        <div id="vial-pop">
+          <div class="vial-title"><span>🧪 霜月魔药试管</span><span style="color:#FFE29C;">34%</span></div>
+          <div class="vial-tube">
+            <div class="vial-glass-hi"></div>
+            <svg width="72" height="126" viewBox="0 0 72 126" style="position:absolute;inset:0;">
+              <defs>
+                <linearGradient id="vialLiq" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#8FD9F7"/>
+                  <stop offset="55%" stop-color="#EE82AB"/>
+                  <stop offset="100%" stop-color="#7B4CA6"/>
+                </linearGradient>
+              </defs>
+              <path id="vial-wave1" d="M0 78 Q18 72 36 78 T72 78 L72 126 L0 126 Z" fill="url(#vialLiq)" opacity="0.92"/>
+              <path id="vial-wave2" d="M0 82 Q18 88 36 82 T72 82 L72 126 L0 126 Z" fill="#A8E5FF" opacity="0.42"/>
+            </svg>
+            <div class="vial-pct">34%</div>
+          </div>
+          <div class="vial-cache">⚡ KV 缓存保温中 · 剩余 4m 18s</div>
+        </div>
+
+        <!-- Actual Composer Box -->
+        <div id="composer">
+          <div id="comp-input">随时提问，@ 可提及，/ 可执行操作</div>
+          <div class="comp-row1">
+            <div class="comp-r1-left">
+              <span class="comp-plus">+</span>
+              <span id="model-trigger">✦ Gemini Neon 高 ▾</span>
+            </div>
+            <div class="comp-r1-right">
+              <span>🛡 极速 ▾</span><span>🎙</span><span class="send-orb">↑</span>
+            </div>
+          </div>
+          <div class="comp-row2">
+            <span class="c2-pill">☾ 少偶默认</span>
+            <span class="c2-pill mem">◇ 记忆开</span>
+            <span class="c2-pill">📁</span>
+            <span class="c2-pill">📋</span>
+            <span class="c2-pill">🌸</span>
+            <span class="c2-pill vial" id="vial-trigger">◔ 34% ⚡ 4m</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Right Floating Pills (exact screenshot!) -->
+      <div id="br-pills">
+        <span class="br-pill">⚙ 发条平稳 · 待机</span>
+        <span class="br-pill studio" id="studio-btn">✦ 少偶</span>
+      </div>
+
+      <!-- Windows 11 Native System Notification Toast -->
+      <div id="win11-toast">
+        <img src="../shaoou-theme/assets/avatar-columbina.jpg" alt="ShaoOu" />
+        <div>
+          <div class="wt-app">Antigravity · Windows 11 系统通知</div>
+          <div class="wt-title">✦ Vite 6 前端性能优化实验 · 构建已完成</div>
+          <div class="wt-body">后台会话已收尾，点击此弹窗立即恢复窗口并跳转。</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ======================== GENSHIN IMPACT FLAGSHIP EVENT 2.5D REAL-ART SPLASH ======================== -->
+  <div id="boot-splash">
+    <div class="bs-winbar">
+      <span>霜月奇械 · 少偶主题 v9.6</span>
+      <div class="bs-ctrls"><span>—</span><span>□</span><span>×</span></div>
+    </div>
+    <div class="gs-stage" id="gs-stage">
+      <div class="gs-aura" id="gs-aura"></div>
+      <svg class="gs-ring-out" id="bs-ring-out" viewBox="0 0 472 472" fill="none">
+        <circle cx="236" cy="236" r="228" stroke="#EED39B" stroke-width="1.2" opacity="0.65"/>
+        <circle cx="236" cy="236" r="218" stroke="#EED39B" stroke-width="0.9" stroke-dasharray="3 7" opacity="0.55"/>
+        <circle cx="236" cy="236" r="206" stroke="rgba(158,227,255,0.44)" stroke-width="0.8"/>
+        <path d="M236 0L239.5 11.5L251 15L239.5 18.5L236 30L232.5 18.5L221 15L232.5 11.5Z" fill="#FFE6B0"/>
+        <path d="M236 442L239 452L249 455L239 458L236 468L233 458L223 455L233 452Z" fill="#9EE3FF"/>
+        <circle cx="8" cy="236" r="3.4" fill="#EED39B"/>
+        <circle cx="464" cy="236" r="3.4" fill="#EED39B"/>
+        <path d="M74 74L84 84M398 398L388 388M398 74L388 84M74 398L84 388" stroke="#EED39B" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      <div class="gs-iris" id="gs-iris">
+        <div class="gs-iris-bg" id="gs-iris-bg"></div>
+        <div class="gs-iris-veil"></div>
+      </div>
+      <svg class="gs-ring-in" id="bs-ring-in" viewBox="0 0 418 418" fill="none">
+        <circle cx="209" cy="209" r="201" stroke="rgba(255,232,184,0.72)" stroke-width="1" stroke-dasharray="22 10 3 10"/>
+        <circle cx="209" cy="8" r="3.2" fill="#FFF6DE"/>
+        <circle cx="410" cy="209" r="3" fill="#EE82AB"/>
+        <circle cx="8" cy="209" r="3" fill="#9EE3FF"/>
+      </svg>
+      <img class="gs-char" id="gs-char-col" src="../shaoou-theme/assets/spotlight-columbina.png" alt="Columbina" />
+      <img class="gs-char" id="gs-char-san" src="../shaoou-theme/assets/spotlight-sandrone.png" alt="Sandrone" />
+      <div class="gs-banner" id="gs-banner">
+        <div class="gs-orn"><i></i><span>☾ ✦ ⚙</span><i></i></div>
+        <div class="gs-title">霜月奇械 · 少偶</div>
+        <div class="gs-en">COLUMBINA  ×  SANDRONE  ·  SHAOOU PRISM</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen-Studio Smooth Cursor + Click Ring -->
+  <div id="click-ring"></div>
+  <svg id="cursor" viewBox="0 0 28 28" fill="none">
+    <path d="M4 3L11.5 24L14.8 15.8L23 12.8L4 3Z" fill="#FFFDF8" stroke="#181224" stroke-width="2" stroke-linejoin="round"/>
+  </svg>
+</div>
+
+<!-- Always-Crisp 1080p Subtitle Bar -->
+<div id="hud-bar">
+  <span id="hud-badge">01 · 专属开屏动画</span>
+  <span id="hud-text">原生 loadingOverlay 升级为「少偶 · 霜月奇械」双环星盘开屏，零脚本 60fps 丝滑直入</span>
+</div>
+
+<!-- Final Open-Source Banner (last ~2s) -->
+<div id="outro-veil">
+  <div class="ov-hero">ShaoOu Prism v9.5</div>
+  <div class="ov-cn">少偶 · 霜月奇械 · 旗舰开源版</div>
+  <div class="ov-pills">
+    <span class="ov-pill">☾ 星盘专属开屏</span>
+    <span class="ov-pill">⚙ 真实水平双轮星盘 ULTRA</span>
+    <span class="ov-pill">✦ 官方立绘只读代码解说</span>
+    <span class="ov-pill">MIT 开源 · 自动自愈</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
+  const ease = (t) => { t = clamp(t, 0, 1); return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2; };
+
+  // Default fallback timing (overridden 1:1 by vo_timing.json via window.__setTiming)
+  let TIMING = {
+    totalDuration: 68.0,
+    chapters: [
+      { id: 'boot',      start: 0.0,  end: 6.5,  dur: 6.5,  badge: '01 · 专属开屏动画', sub: '原生 loadingOverlay 升级为「少偶 · 霜月奇械」双环星盘开屏，零脚本 60fps 丝滑直入' },
+      { id: 'layout',    start: 6.5,  end: 14.5, dur: 8.0,  badge: '02 · 1:1 真实三栏通透布局', sub: '2K 原画全屏铺底 · 居中通透对话流 · 左侧八合一工作台 · 顶部四态真人画师圆框灵动岛' },
+      { id: 'studio',    start: 14.5, end: 23.0, dur: 8.5,  badge: '03 · 少偶调音台 · 壁纸抓取 · WE 导出', sub: '极夜 / 暖炭 / 白昼三态色阶零闪烁秒切 · 每日严格纯度抓图 · 一键导出 Steam Wallpaper Engine' },
+      { id: 'workbench', start: 23.0, end: 31.2, dur: 8.2,  badge: '04 · 左侧工作台 · 双层记忆 · 64 项小花技能', sub: '侧滑抽屉不遮挡对话 · 跨会话双层长期记忆置顶沉淀 · 零配置直连本地 64 项小花助手技能' },
+      { id: 'pets',      start: 31.2, end: 39.8, dur: 8.6,  badge: '05 · QQ 萌萌活体双桌宠 · ABC 快捷回复', sub: '趴在棱镜输入舱雪檐上的可交互双桌宠 · 戳脸羞红冒爱心 · 自动总结上文弹出 ABC 选项卡一键回复' },
+      { id: 'astrolabe', start: 39.8, end: 51.0, dur: 11.2, badge: '06 · 真实水平双轮星盘 ULTRA · 3D 魔药试管', sub: '上轨暂存模型零闪烁 · 下轨棘轮推至极高 ULTRA 整盘鎏金超频 · 锚定式 3D 流体试管实时守住 5 分钟省额缓存' },
+      { id: 'spotlight', start: 51.0, end: 59.8, dur: 8.8,  badge: '07 · 长代码折叠 · 官方原画双席浮空解说台', sub: '长代码块一键折叠 · 点开「✦ 少偶解说」两侧留白浮现哥伦比娅与桑多涅官方原画 · 原版语气拆解且绝不改动原文件' },
+      { id: 'notify',    start: 59.8, end: 68.0, dur: 8.2,  badge: '08 · 后台报喜 · Win11 原生通知 · 开源自愈', sub: '灵动岛动态贴贴报喜 · 后台失焦直弹 Windows 11 系统通知栏点击秒切 · MIT 开源支持更新自动自愈' },
+    ],
+  };
+  let BY = Object.fromEntries(TIMING.chapters.map(c => [c.id, c]));
+
+  window.__setTiming = (cfg) => {
+    if (cfg && Array.isArray(cfg.chapters)) {
+      TIMING = cfg;
+      BY = Object.fromEntries(cfg.chapters.map(c => [c.id, c]));
+    }
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    cam: $('cam'), boot: $('boot-splash'), bsOut: $('bs-ring-out'), bsIn: $('bs-ring-in'),
+    gsIris: $('gs-iris'), gsIrisBg: $('gs-iris-bg'), gsCol: $('gs-char-col'), gsSan: $('gs-char-san'), gsBanner: $('gs-banner'), gsAura: $('gs-aura'),
+    wpA: $('wp-a'), wpB: $('wp-b'), wpC: $('wp-c'),
+    island: $('island'), islImg: $('island-img'), islTxt: $('island-text'), bellDot: $('bell-dot'), bellPanel: $('bell-panel'),
+    wbDrawer: $('wb-drawer'), wbRowMem: $('wb-row-mem'), memNew: $('mem-new'),
+    studioDrawer: $('studio-drawer'), overview: $('overview-card'),
+    mDark: $('mode-dark'), mWarm: $('mode-warm'), mLight: $('mode-light'),
+    stWpPrev: $('st-wp-prev'), stWpLabel: $('st-wp-label'), weToast: $('we-toast'),
+    petCol: $('pet-col'), petSan: $('pet-san'), petHeart: $('pet-heart'),
+    abcPop: $('abc-pop'), abcOptB: $('abc-opt-b'), compInput: $('comp-input'), userReply: $('user-reply-bubble'),
+    modelMenu: $('real-model-menu'), mmBanner: $('mm-banner'), rPanel: $('ratchet-panel'), uSweep: $('ultra-sweep'),
+    mwVal: $('mw-val'), mwApply: $('mw-apply'), mwFill: $('mw-fill'), mwThumb: $('mw-thumb'),
+    mwD2: $('mw-d2'), mwL1: $('mw-l1'), mwL2: $('mw-l2'), mmRowNeon: $('mm-row-neon'), mmRowPro: $('mm-row-pro'), mmRowProTag: $('mm-row-pro-tag'),
+    effortGrp: $('effort-grp'), ewVal: $('ew-val'), ewFill: $('ew-fill'), ewThumb: $('ew-thumb'), ewD3: $('ew-d3'), ewL2: $('ew-l2'), ewL3: $('ew-l3'),
+    modelTrigger: $('model-trigger'), vialPop: $('vial-pop'), vw1: $('vial-wave1'), vw2: $('vial-wave2'),
+    codeBox: $('code-box'), foldCurtain: $('code-fold-curtain'), btnFold: $('btn-fold'), btnSpot: $('btn-spot'),
+    spotL: $('spot-left'), spotR: $('spot-right'),
+    winToast: $('win11-toast'), cursor: $('cursor'), clickRing: $('click-ring'),
+    hudBadge: $('hud-badge'), hudText: $('hud-text'), outro: $('outro-veil'),
+  };
+
+  function setCam(zoom, fx, fy) {
+    // fx, fy are focus point in 1920x1080 space kept near center
+    const tx = clamp(960 - fx * zoom, 1920 - 1920 * zoom, 0);
+    const ty = clamp(540 - fy * zoom, 1080 - 1080 * zoom, 0);
+    el.cam.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${zoom.toFixed(4)})`;
+  }
+
+  function showClick(x, y, dt) {
+    if (dt >= 0 && dt <= 0.36) {
+      const p = dt / 0.36;
+      el.clickRing.style.left = x + 'px';
+      el.clickRing.style.top = y + 'px';
+      el.clickRing.style.opacity = String((1 - p) * 0.9);
+      el.clickRing.style.transform = `translate(-50%,-50%) scale(${(0.35 + p * 1.15).toFixed(2)})`;
+    } else {
+      el.clickRing.style.opacity = '0';
+    }
+  }
+
+  window.__setTime = (t) => {
+    const chBoot = BY.boot, chLay = BY.layout, chSt = BY.studio, chWb = BY.workbench;
+    const chPt = BY.pets, chAs = BY.astrolabe, chSp = BY.spotlight, chNt = BY.notify;
+
+    // 0. Subtitle HUD sync
+    let activeCh = TIMING.chapters[TIMING.chapters.length - 1];
+    for (const c of TIMING.chapters) { if (t >= c.start && t < c.end) { activeCh = c; break; } }
+    el.hudBadge.textContent = activeCh.badge;
+    el.hudText.textContent = activeCh.sub;
+
+    // 1. GENSHIN IMPACT FLAGSHIP EVENT 2.5D REAL-ART SPLASH (0 -> chBoot.end)
+    const ringP = ease(clamp(t / 1.05, 0, 1));
+    const irisP = ease(clamp((t - 0.25) / 1.05, 0, 1));
+    const colP  = ease(clamp((t - 0.58) / 1.05, 0, 1));
+    const sanP  = ease(clamp((t - 0.72) / 1.05, 0, 1));
+    const banP  = ease(clamp((t - 1.05) / 0.90, 0, 1));
+    el.gsAura.style.opacity = String(ringP);
+    el.bsOut.style.opacity = String(ringP);
+    el.bsOut.style.transform = `scale(${(0.55 + 0.45 * ringP).toFixed(3)}) rotate(${(-24 * (1 - ringP) + t * 9).toFixed(1)}deg)`;
+    el.bsIn.style.opacity = String(irisP);
+    el.bsIn.style.transform = `scale(${(0.62 + 0.38 * irisP).toFixed(3)}) rotate(${(18 * (1 - irisP) - t * 14).toFixed(1)}deg)`;
+    el.gsIris.style.opacity = String(irisP);
+    el.gsIris.style.clipPath = `circle(${(irisP * 54).toFixed(1)}% at 50% 50%)`;
+    el.gsIrisBg.style.transform = `scale(${(1.14 - 0.12 * clamp(t / 5.5, 0, 1)).toFixed(4)})`;
+    const floatL = Math.sin(t * 1.9) * 6;
+    const floatR = Math.sin(t * 1.7 + 1.2) * 5.5;
+    el.gsCol.style.opacity = String(colP);
+    el.gsCol.style.transform = `translate(${(-54 * (1 - colP)).toFixed(1)}px, ${(36 * (1 - colP) + floatL * colP).toFixed(1)}px) scale(${(0.90 + 0.10 * colP).toFixed(3)})`;
+    el.gsSan.style.opacity = String(sanP);
+    el.gsSan.style.transform = `translate(${(54 * (1 - sanP)).toFixed(1)}px, ${(36 * (1 - sanP) + floatR * sanP).toFixed(1)}px) scale(${(0.90 + 0.10 * sanP).toFixed(3)})`;
+    el.gsBanner.style.opacity = String(banP);
+    el.gsBanner.style.transform = `translateX(-50%) translateY(${(20 * (1 - banP)).toFixed(1)}px) scale(${(0.94 + 0.06 * banP).toFixed(3)})`;
+
+    if (t < chBoot.end - 0.65) {
+      el.boot.style.opacity = '1';
+      el.boot.style.transform = 'scale(1)';
+    } else if (t < chBoot.end + 0.15) {
+      const k = ease((t - (chBoot.end - 0.65)) / 0.80);
+      el.boot.style.opacity = String(1 - k);
+      el.boot.style.transform = `scale(${(1 + k * 0.045).toFixed(4)})`;
+    } else {
+      el.boot.style.opacity = '0';
+    }
+
+    // 2. Color Mode & Wallpaper State
+    let mode = 'dark';
+    let wpIdx = 0; // 0=wpA, 1=wpB, 2=wpC
+    if (t >= chSt.start && t < chSt.end) {
+      const p = (t - chSt.start) / chSt.dur;
+      if (p >= 0.28 && p < 0.44) mode = 'warm';
+      else if (p >= 0.44 && p < 0.58) mode = 'light';
+      else mode = 'dark';
+      if (p >= 0.62) wpIdx = 1;
+    } else if (t >= chSt.end) {
+      wpIdx = (t >= chSp.start) ? 0 : 1;
+    }
+    document.body.setAttribute('data-mode', mode);
+    el.mDark.classList.toggle('on', mode === 'dark');
+    el.mWarm.classList.toggle('on', mode === 'warm');
+    el.mLight.classList.toggle('on', mode === 'light');
+    el.wpA.style.opacity = wpIdx === 0 ? '1' : '0';
+    el.wpB.style.opacity = wpIdx === 1 ? '1' : '0';
+    el.wpC.style.opacity = wpIdx === 2 ? '1' : '0';
+    el.stWpPrev.style.backgroundImage = wpIdx === 1
+      ? "url('../shaoou-theme/assets/hero-slides/02_daily_12564859.jpg')"
+      : "url('../shaoou-theme/assets/hero-slides/01_daily_12645035.jpg')";
+    el.stWpLabel.textContent = wpIdx === 1 ? '✦ 已抓取最新 2K 原画 · 2/5' : '✦ 严格纯度每日抓图 · 2K 原画 1/5';
+
+    // 3. Studio Drawer (chSt)
+    const stOpen = (t >= chSt.start + 0.35 && t <= chSt.end - 0.35);
+    const stOp = stOpen ? ease(Math.min((t - (chSt.start + 0.35)) / 0.35, (chSt.end - 0.35 - t) / 0.35)) : 0;
+    el.studioDrawer.style.opacity = String(stOp);
+    el.studioDrawer.style.transform = `translateX(${((1 - stOp) * 36).toFixed(1)}px)`;
+    el.weToast.classList.toggle('show', t >= chSt.start + chSt.dur * 0.78 && t <= chSt.end - 0.25);
+
+    // 4. Left Workbench Drawer + Dual-Layer Memory (chWb)
+    const wbOpen = (t >= chWb.start + 0.35 && t <= chWb.end - 0.35);
+    const wbOp = wbOpen ? ease(Math.min((t - (chWb.start + 0.35)) / 0.35, (chWb.end - 0.35 - t) / 0.35)) : 0;
+    el.wbDrawer.style.opacity = String(wbOp);
+    el.wbDrawer.style.transform = `translateX(${((1 - wbOp) * -32).toFixed(1)}px)`;
+    el.wbRowMem.classList.toggle('active', wbOpen);
+    el.memNew.classList.toggle('show', t >= chWb.start + chWb.dur * 0.52 && wbOpen);
+
+    // 5. QQ-Cute Composer Pets + ABC Quick-Reply (chPt)
+    const ptP = clamp((t - chPt.start) / chPt.dur, 0, 1);
+    const inPets = (t >= chPt.start && t < chPt.end);
+    const petBob = Math.sin(t * 3.6) * 2.2;
+    const poked = inPets && ptP >= 0.26 && ptP <= 0.56;
+    el.petCol.style.transform = `translateY(${petBob.toFixed(1)}px)`;
+    el.petSan.style.transform = `translateY(${(-petBob * 0.8 + (poked ? -5 : 0)).toFixed(1)}px) scale(${poked ? 1.08 : 1})`;
+    el.petSan.src = poked ? '../shaoou-theme/assets/pet-san-fluster.png' : '../shaoou-theme/assets/pet-san-idle.png';
+    if (poked) {
+      const hp = (ptP - 0.26) / 0.30;
+      el.petHeart.style.opacity = String(Math.sin(hp * Math.PI));
+      el.petHeart.style.transform = `translateY(${(-hp * 24).toFixed(1)}px) scale(${(0.8 + hp * 0.4).toFixed(2)})`;
+    } else {
+      el.petHeart.style.opacity = '0';
+    }
+    const abcOpen = inPets && ptP >= 0.45 && ptP <= 0.94;
+    const abcOp = abcOpen ? ease(Math.min((ptP - 0.45) / 0.08, (0.94 - ptP) / 0.08)) : 0;
+    el.abcPop.style.opacity = String(abcOp);
+    el.abcPop.style.transform = `translateY(${((1 - abcOp) * 14).toFixed(1)}px) scale(${(0.95 + abcOp * 0.05).toFixed(3)})`;
+    const pickedB = inPets && ptP >= 0.74;
+    el.abcOptB.classList.toggle('picked', pickedB);
+    const replied = t >= chPt.start + chPt.dur * 0.80;
+    el.userReply.classList.toggle('show', replied && t < chSp.start + 0.5);
+    el.compInput.textContent = (inPets && ptP >= 0.76 && ptP < 0.84)
+      ? '保持三栏通透布局，开启 ULTRA 星盘与双席解说'
+      : '随时提问，@ 可提及，/ 可执行操作';
+    el.compInput.classList.toggle('typed', inPets && ptP >= 0.76 && ptP < 0.84);
+
+    // 6. REAL HORIZONTAL DUAL-WHEEL ASTROLABE + 3D LIQUID CONTEXT VIAL (chAs)
+    const asP = clamp((t - chAs.start) / chAs.dur, 0, 1);
+    const inAs = (t >= chAs.start && t < chAs.end);
+    const menuOpen = inAs && asP >= 0.08 && asP <= 0.94;
+    const menuOp = menuOpen ? ease(Math.min((asP - 0.08) / 0.07, (0.94 - asP) / 0.07)) : 0;
+    el.modelMenu.style.opacity = String(menuOp);
+    el.modelMenu.style.transform = `translateY(${((1 - menuOp) * 14).toFixed(1)}px) scale(${(0.96 + menuOp * 0.04).toFixed(3)})`;
+
+    // Model wheel horizontal drag: Neon (36%) -> Pro (64%) between asP 0.24..0.38
+    const mwSlide = inAs ? ease((asP - 0.24) / 0.14) : (t >= chAs.end ? 1 : 0);
+    const mwPct = lerp(36, 64, mwSlide);
+    const isProStaged = mwSlide > 0.55;
+    el.mwFill.style.width = mwPct.toFixed(1) + '%';
+    el.mwThumb.style.left = mwPct.toFixed(1) + '%';
+    el.mwThumb.style.transform = `translate(-50%,-50%) rotate(${(mwSlide * 90).toFixed(1)}deg)`;
+    el.mwThumb.style.setProperty('--orbit', `${(t * 70).toFixed(0)}deg`);
+    el.mwVal.textContent = isProStaged ? 'Gemini Pro' : 'Gemini Neon';
+    el.mwApply.classList.toggle('show', isProStaged && menuOpen);
+    el.mwD2.classList.toggle('on', isProStaged);
+    el.mwL1.classList.toggle('on', !isProStaged);
+    el.mwL2.classList.toggle('on', isProStaged);
+    el.mmRowNeon.classList.toggle('active', !isProStaged);
+    el.mmRowPro.classList.toggle('staged', isProStaged);
+    el.mmRowProTag.textContent = isProStaged ? '已暂存 · 不闪关' : '旗舰';
+
+    // Effort wheel horizontal drag: 深 (64%) -> 极·ULTRA (92%) between asP 0.44..0.58
+    const ewSlide = inAs ? ease((asP - 0.44) / 0.14) : (t >= chAs.end ? 1 : 0);
+    const ewPct = lerp(64, 92, ewSlide);
+    const isUltra = ewSlide > 0.65;
+    el.ewFill.style.width = ewPct.toFixed(1) + '%';
+    el.ewThumb.style.left = ewPct.toFixed(1) + '%';
+    el.ewThumb.style.transform = `translate(-50%,-50%) rotate(${(180 + ewSlide * 90).toFixed(1)}deg)`;
+    el.ewThumb.style.setProperty('--orbit', `${(-t * 95).toFixed(0)}deg`);
+    el.ewD3.classList.toggle('on', isUltra);
+    el.ewL2.classList.toggle('on', !isUltra);
+    el.ewL3.classList.toggle('on', isUltra);
+    el.effortGrp.setAttribute('data-tier', isUltra ? '3' : '2');
+    el.ewVal.textContent = isUltra ? '奇械超频 · ULTRA' : '霜月深思 · 高';
+
+    // ULTRA Overdrive styling on ENTIRE menu + panel!
+    if (isUltra && menuOpen) {
+      el.modelMenu.setAttribute('data-ultra', '1');
+      el.rPanel.setAttribute('data-ultra', '1');
+      el.mmBanner.innerHTML = '<span>✦ 霜月超频 · ULTRA 星穹解放</span><span class="so-ultra-pill">ULTRA</span>';
+      el.uSweep.style.opacity = '1';
+      el.uSweep.style.transform = `translateX(${(((t * 0.55) % 1.0) * 340 - 90).toFixed(1)}%)`;
+    } else {
+      el.modelMenu.removeAttribute('data-ultra');
+      el.rPanel.removeAttribute('data-ultra');
+      el.mmBanner.innerHTML = `<span>✦ 霜月双轮星盘 · 模型与推演</span><span class="so-mm-banner-sub">${isProStaged ? 'Gemini Pro' : 'Gemini Neon'}</span>`;
+      el.uSweep.style.opacity = '0';
+    }
+    el.modelTrigger.classList.toggle('ultra', isUltra);
+    el.modelTrigger.textContent = isUltra ? '✦ Gemini Pro 极高·ULTRA ▾' : '✦ Gemini Neon 高 ▾';
+
+    // Anchored 3D Context Vial pops right beside vial pill at asP 0.62..0.95
+    const vialOpen = inAs && asP >= 0.62 && asP <= 0.95;
+    const vialOp = vialOpen ? ease(Math.min((asP - 0.62) / 0.08, (0.95 - asP) / 0.08)) : 0;
+    el.vialPop.style.opacity = String(vialOp);
+    el.vialPop.style.transform = `translateY(${((1 - vialOp) * 14).toFixed(1)}px) scale(${(0.94 + vialOp * 0.06).toFixed(3)})`;
+    // Smooth 3D liquid wave oscillation
+    const w1 = 76 + Math.sin(t * 4.5) * 3.5;
+    const w2 = 80 + Math.cos(t * 3.8) * 3.5;
+    el.vw1.setAttribute('d', `M0 ${w1.toFixed(1)} Q18 ${(w1-5).toFixed(1)} 36 ${w1.toFixed(1)} T72 ${w1.toFixed(1)} L72 126 L0 126 Z`);
+    el.vw2.setAttribute('d', `M0 ${w2.toFixed(1)} Q18 ${(w2+5).toFixed(1)} 36 ${w2.toFixed(1)} T72 ${w2.toFixed(1)} L72 126 L0 126 Z`);
+
+    // 7. CODE FOLDING + OFFICIAL STANDEE FLOATING CODE SPOTLIGHT (chSp)
+    const spP = clamp((t - chSp.start) / chSp.dur, 0, 1);
+    const inSp = (t >= chSp.start && t < chSp.end);
+    const isFolded = inSp && spP >= 0.08 && spP <= 0.27;
+    el.codeBox.classList.toggle('folded', isFolded);
+    el.foldCurtain.classList.toggle('show', isFolded);
+    el.btnFold.textContent = isFolded ? '▸ 展开' : '▾ 折叠';
+
+    const spotOpen = inSp && spP >= 0.34 && spP <= 0.95;
+    const spotOp = spotOpen ? ease(Math.min((spP - 0.34) / 0.09, (0.95 - spP) / 0.09)) : 0;
+    el.btnSpot.classList.toggle('spot-active', spotOpen);
+    el.btnSpot.textContent = spotOpen ? '✦ 收起解说' : '✦ 少偶解说';
+    el.spotL.style.opacity = String(spotOp);
+    el.spotL.style.transform = `translateX(${((1 - spotOp) * -28).toFixed(1)}px)`;
+    el.spotR.style.opacity = String(spotOp);
+    el.spotR.style.transform = `translateX(${((1 - spotOp) * 28).toFixed(1)}px)`;
+
+    // Gently fade upper-right Overview card whenever Studio Drawer or Right Spotlight occupies right margin
+    const ovDim = Math.max(stOp, spotOp);
+    el.overview.style.opacity = String(1 - ovDim * 0.88);
+
+    // 8. MUSE ISLAND STATES + WIN11 NATIVE NOTIFICATION + OUTRO (chNt)
+    const ntP = clamp((t - chNt.start) / chNt.dur, 0, 1);
+    const inNt = (t >= chNt.start);
+    if (inNt && ntP >= 0.08) {
+      el.island.classList.add('done');
+      el.islImg.src = '../shaoou-theme/assets/island-anim/done.webp';
+      el.islTxt.textContent = '✦ 少偶贴贴报喜 · 后台任务已完成';
+      el.bellDot.classList.add('show');
+    } else if (inAs) {
+      el.island.classList.remove('done');
+      el.islImg.src = '../shaoou-theme/assets/island-anim/think.webp';
+      el.islTxt.textContent = isUltra ? '✦ 霜月超频推演 · ULTRA' : '✦ 少偶 · 深度推演中';
+      el.bellDot.classList.remove('show');
+    } else {
+      el.island.classList.remove('done');
+      el.islImg.src = '../shaoou-theme/assets/island-anim/idle.webp';
+      el.islTxt.textContent = '✦ 少偶 · 上轮耗时 1.3s';
+      el.bellDot.classList.remove('show');
+    }
+    const bellOpen = inNt && ntP >= 0.28 && ntP <= 0.68;
+    const bellOp = bellOpen ? ease(Math.min((ntP - 0.28) / 0.08, (0.68 - ntP) / 0.08)) : 0;
+    el.bellPanel.style.opacity = String(bellOp);
+    el.bellPanel.style.transform = `translateX(-50%) translateY(${((1 - bellOp) * -10).toFixed(1)}px)`;
+
+    const wtOpen = inNt && ntP >= 0.14 && ntP <= 0.74;
+    const wtOp = wtOpen ? ease(Math.min((ntP - 0.14) / 0.08, (0.74 - ntP) / 0.08)) : 0;
+    el.winToast.style.opacity = String(wtOp);
+    el.winToast.style.transform = `translateX(${((1 - wtOp) * 44).toFixed(1)}px)`;
+
+    // Outro banner in last 2.2s
+    const outroStart = TIMING.totalDuration - 2.3;
+    const outroOp = t >= outroStart ? ease((t - outroStart) / 0.65) : 0;
+    el.outro.style.opacity = String(outroOp);
+
+    // 9. SCREEN-STUDIO CAMERA CHOREOGRAPHY (Natural, steady, never disorienting!)
+    let zoom = 1.0, fx = 960, fy = 540;
+    let cx = 960, cy = 540, cVis = 0, clickDt = 99;
+
+    if (t < chLay.end) {
+      // Full crisp 100% overview so viewer sees entire 1:1 boot + 3-column desktop clearly
+      zoom = 1.0; fx = 960; fy = 540;
+    } else if (t < chSt.end) {
+      const p = (t - chSt.start) / chSt.dur;
+      const zIn = ease(Math.min(p / 0.14, (1 - p) / 0.14));
+      zoom = 1.0 + 0.16 * zIn; fx = 1520; fy = 360;
+      cVis = zIn;
+      if (p < 0.28) { cx = 1860; cy = 1044; }
+      else if (p < 0.44) { cx = 1710; cy = 128; clickDt = (p - 0.28) * chSt.dur; }
+      else if (p < 0.58) { cx = 1815; cy = 128; clickDt = (p - 0.44) * chSt.dur; }
+      else if (p < 0.76) { cx = 1630; cy = 285; clickDt = (p - 0.62) * chSt.dur; }
+      else { cx = 1790; cy = 285; clickDt = (p - 0.78) * chSt.dur; }
+    } else if (t < chWb.end) {
+      const p = (t - chWb.start) / chWb.dur;
+      const zIn = ease(Math.min(p / 0.14, (1 - p) / 0.14));
+      zoom = 1.0 + 0.18 * zIn; fx = 390; fy = 340;
+      cVis = zIn; cx = 150; cy = 322; clickDt = (p - 0.08) * chWb.dur;
+    } else if (t < chPt.end) {
+      const p = (t - chPt.start) / chPt.dur;
+      const zIn = ease(Math.min(p / 0.14, (1 - p) / 0.14));
+      zoom = 1.0 + 0.26 * zIn; fx = 1140; fy = 820;
+      cVis = zIn;
+      if (p < 0.46) { cx = 1350; cy = 890; clickDt = (p - 0.26) * chPt.dur; }
+      else if (p < 0.74) { cx = 1380; cy = 842; clickDt = (p - 0.45) * chPt.dur; }
+      else { cx = 1240; cy = 770; clickDt = (p - 0.74) * chPt.dur; }
+    } else if (t < chAs.end) {
+      const p = (t - chAs.start) / chAs.dur;
+      const zIn = ease(Math.min(p / 0.12, (1 - p) / 0.12));
+      zoom = 1.0 + 0.30 * zIn; fx = 960; fy = 740;
+      cVis = zIn;
+      if (p < 0.22) { cx = 805; cy = 995; clickDt = (p - 0.08) * chAs.dur; }
+      else if (p < 0.42) { cx = lerp(845, 938, ease((p - 0.24) / 0.14)); cy = 668; }
+      else if (p < 0.62) { cx = lerp(938, 1028, ease((p - 0.44) / 0.14)); cy = 744; }
+      else { cx = 1095; cy = 1030; clickDt = (p - 0.62) * chAs.dur; }
+    } else if (t < chSp.end) {
+      // Keep zoom at 1.00 during Official Standee Spotlight so BOTH Columbina (left) & Sandrone (right) frame the code block in full 1080p glory!
+      const p = (t - chSp.start) / chSp.dur;
+      zoom = 1.0; fx = 960; fy = 540;
+      cVis = (p > 0.05 && p < 0.85) ? 1 : 0;
+      if (p < 0.30) { cx = 1352; cy = 224; clickDt = (p - 0.08) * chSp.dur; }
+      else { cx = 1200; cy = 224; clickDt = (p - 0.34) * chSp.dur; }
+    } else {
+      zoom = 1.0; fx = 960; fy = 540;
+      cVis = 0;
+    }
+
+    setCam(zoom, fx, fy);
+    el.cursor.style.opacity = String(cVis);
+    el.cursor.style.left = cx + 'px';
+    el.cursor.style.top = cy + 'px';
+    showClick(cx, cy, clickDt);
+  };
+
+  window.__setTime(0);
+})();
+</script>
+</body>
+</html>
