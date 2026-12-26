@@ -791,13 +791,6 @@ function runCli(argv) {
   console.log(JSON.stringify({ ok: true, vaultDir, stats: countLifecycleStats(st.memories || []), total: (st.memories || []).length }, null, 2));
 }
 
-if (require.main === module) {
-  try { runCli(process.argv.slice(2)); } catch (err) {
-    console.error(JSON.stringify({ ok: false, error: String(err && err.message || err) }));
-    process.exit(1);
-  }
-}
-
 module.exports = {
   COMPRESS_AFTER_DAYS,
   FREEZE_AFTER_COMPRESS_DAYS,
@@ -810,3 +803,10 @@ module.exports = {
   buildAiDistillPrompt,
   compressPendingWithApi,
 };
+
+if (require.main === module) {
+  try { runCli(process.argv.slice(2)); } catch (err) {
+    console.error(JSON.stringify({ ok: false, error: String(err && err.message || err) }));
+    process.exit(1);
+  }
+}
