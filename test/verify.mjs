@@ -81,8 +81,8 @@ test('Manifest (plugin.json) & default config.json are valid JSON with v9.8 meta
   const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin', 'plugin.json'), 'utf8'));
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'config.json'), 'utf8'));
   const pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'theme-pack.json'), 'utf8'));
-  assert.equal(pkg.version, '9.8.0');
-  assert.equal(plugin.version, '9.8.0');
+  assert.equal(pkg.version, '9.8.1');
+  assert.equal(plugin.version, '9.8.1');
   assert.equal(pack.schema, 'shaoou-prism-pack/1');
   assert.ok(cfg.wallpaperOpacity >= 0.8 && cfg.wallpaperOpacity <= 1.0);
   assert.equal(cfg.enableDesktopNotifications, true);
@@ -326,6 +326,19 @@ await test('Permanent Memory Vault survives updates, creates rolling backup, and
     fs.appendFileSync(realLog, JSON.stringify({ type: 'USER_INPUT', created_at: day15Iso, content: '<USER_REQUEST>\n我回来继续扩展这个记忆功能了\n</USER_REQUEST>' }) + '\n', 'utf8');
     const d15 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: d12.memories, days: 45, nowMs: Date.parse(day15Iso) + 60000 });
     assert.equal(d15.memories.find((m) => m.sourceConvId === realConvId).lifecycle, 'active', 'Frozen session must revive when user sends a genuine new message');
+
+    // 10. Tombstone guard: explicitly deleted session is never resurrected on re-scan + PowerShell-safe --stdin prompt
+    const { buildAiDistillPrompt } = req(path.join(ROOT, 'patch', 'fatuiMemoryLifecycle.js'));
+    const dDismissed = digestRecentConversations({
+      antigravityDir: agyDir,
+      existingMemories: d15.memories.filter((m) => m.sourceConvId !== realConvId),
+      dismissedConvIds: [realConvId],
+      days: 45,
+      nowMs: Date.parse(day15Iso) + 120000,
+    });
+    assert.ok(!dDismissed.memories.some((m) => m.sourceConvId === realConvId), 'Deleted session tombstone was ignored!');
+    const promptTxt = buildAiDistillPrompt(d3.pendingAi, 'C:\\test\\memory-lifecycle.js');
+    assert.ok(promptTxt.includes('--stdin'), 'AI distill prompt must use PowerShell-safe --stdin pipe');
   } finally {
     try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch {}
   }

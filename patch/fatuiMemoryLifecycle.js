@@ -268,6 +268,11 @@ function evaluateLifecycleMemories(opts = {}) {
   const existing = Array.isArray(opts.existingMemories)
     ? opts.existingMemories.map((m) => Object.assign({}, m))
     : [];
+  const dismissedSet = new Set(
+    (Array.isArray(opts.dismissedConvIds) ? opts.dismissedConvIds : [])
+      .map((x) => String(x || '').toLowerCase())
+      .filter(Boolean)
+  );
   const brainDir = path.join(antigravityDir, 'brain');
   if (!fs.existsSync(brainDir)) {
     return {
@@ -305,6 +310,9 @@ function evaluateLifecycleMemories(opts = {}) {
   const pendingAi = [];
 
   for (const c of toScan) {
+    // Respect user-deleted session tombstones — never resurrect explicitly deleted sessions
+    if (dismissedSet.has(c.id)) continue;
+
     const existingIdx = existing.findIndex((m) => m.sourceConvId === c.id);
     const prev = existingIdx >= 0 ? existing[existingIdx] : null;
 
@@ -563,7 +571,11 @@ function buildAiDistillPrompt(pendingItems, scriptPath) {
   if (!items.length) return '';
   const blocks = items.map((it, idx) => `### 会话 ${idx + 1} (convId: ${it.convId})\n${it.aiContext}`).join('\n\n');
   const cmdHint = scriptPath
-    ? `\n完成提炼后，请直接用命令行调用：\n\`node "${scriptPath}" apply-ai --batch '<JSON数组>'\`\n把结果写回永久记忆库（JSON 格式：\`[{"convId":"...","summary":"一句话精炼结论"}]\`），随后简短汇报完成情况即可。`
+    ? [
+      '\n完成提炼后，请直接把 JSON 数组通过 stdin 管道（或先写临时 UTF-8 JSON 文件再用 `--batch-file`）写回永久记忆库，避免 Windows PowerShell 引号转义问题：',
+      `\`@'\n[{"convId":"...","summary":"一句话精炼结论"}]\n'@ | node "${scriptPath}" apply-ai --stdin\``,
+      '写完后简短汇报完成情况即可。',
+    ].join('\n')
     : '\n请严格输出 JSON 数组：`[{"convId":"...","summary":"一句话精炼结论"}]`。';
   return [
     '请对以下已连续静默超过 3 天的历史会话各执行**一次性 AI 深度记忆提炼**：',
@@ -700,7 +712,13 @@ function runCli(argv) {
         }
       } catch {}
     }
-    fs.writeFileSync(statePath, JSON.stringify(st, null, 2) + '\n', 'utf8');
+    const tmpState = `${statePath}.${process.pid}.tmp`;
+    try {
+      fs.writeFileSync(tmpState, JSON.stringify(st, null, 2) + '\n', 'utf8');
+      fs.renameSync(tmpState, statePath);
+    } catch {
+      fs.writeFileSync(statePath, JSON.stringify(st, null, 2) + '\n', 'utf8');
+    }
     try {
       // Delegate rules regeneration to sibling fatuiWorkbenchMain if available, else write clean rules directly
       let synced = false;
@@ -743,6 +761,7 @@ function runCli(argv) {
     const res = evaluateLifecycleMemories({
       antigravityDir: agyHome,
       existingMemories: st.memories || [],
+      dismissedConvIds: st.dismissedConvIds || [],
       force: argv.includes('--force'),
     });
     const next = Object.assign({}, st, {
@@ -765,14 +784,18 @@ function runCli(argv) {
 
   if (cmd === 'apply-ai') {
     let items = [];
+    const useStdin = argv.includes('--stdin');
     const batchIdx = argv.indexOf('--batch');
     const fileIdx = argv.indexOf('--batch-file');
     const idIdx = argv.indexOf('--id');
     const sumIdx = argv.indexOf('--summary');
-    if (batchIdx >= 0 && argv[batchIdx + 1]) {
-      items = JSON.parse(argv[batchIdx + 1]);
+    if (useStdin) {
+      const rawStdin = fs.readFileSync(0, 'utf8').replace(/^\uFEFF/, '').trim();
+      items = rawStdin ? JSON.parse(rawStdin) : [];
     } else if (fileIdx >= 0 && argv[fileIdx + 1]) {
-      items = JSON.parse(fs.readFileSync(argv[fileIdx + 1], 'utf8'));
+      items = JSON.parse(fs.readFileSync(argv[fileIdx + 1], 'utf8').replace(/^\uFEFF/, ''));
+    } else if (batchIdx >= 0 && argv[batchIdx + 1]) {
+      items = JSON.parse(argv[batchIdx + 1]);
     } else if (idIdx >= 0 && sumIdx >= 0) {
       items = [{ convId: argv[idIdx + 1], summary: argv[sumIdx + 1] }];
     }

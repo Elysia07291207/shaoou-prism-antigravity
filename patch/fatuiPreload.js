@@ -4048,7 +4048,7 @@ ${bundle.userCss || ''}
 
     function reportStatus(dark) {
       void ipc.invoke('shaoou:report-status', {
-        engine: 'shaoou-v9.8.0-prism-flagship',
+        engine: 'shaoou-v9.8.1-prism-flagship',
         loadedAt: new Date().toISOString(),
         dark,
         colorMode: cfg.colorMode,

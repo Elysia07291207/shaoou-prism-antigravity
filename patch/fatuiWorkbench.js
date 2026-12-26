@@ -57,6 +57,7 @@
       personas: [],
       memoryEnabled: true,
       memories: [],
+      dismissedConvIds: [],
       autoDigestEnabled: true,
       autoDigestMode: 'daily',
       autoDigestLastRun: '',
@@ -550,6 +551,19 @@
       if (drawerOpen && activeTab === 'hana') renderTabContent();
     }
 
+    async function reloadWbStateQuietly() {
+      try {
+        const st = await ipc.invoke('shaoou:wb-get-state');
+        if (st) {
+          wbState = Object.assign({}, wbState, st);
+          updateHud();
+          syncLeftSidebarNav();
+          syncComposerMicroBar();
+          if (drawerOpen && activeTab === 'brain') renderTabContent();
+        }
+      } catch {}
+    }
+
     function openTab(tabId) {
       activeTab = tabId;
       drawerOpen = true;
@@ -562,6 +576,7 @@
       }
       if (tabId === 'board' && !chalkboardLoaded) void loadChalkboard();
       if (tabId === 'hana' && !hanaData.loaded) void loadHanaData();
+      if (tabId === 'brain') void reloadWbStateQuietly();
       if (tabId === 'git') void loadGit();
     }
 
@@ -2541,7 +2556,7 @@
         const filterDefs = [
           { id: 'all', label: `全部 (${allMems.length})` },
           { id: 'manual', label: `手动/偏好 (${allMems.filter((m) => !m.autoDigest || m.pinned).length})` },
-          { id: 'active', label: `🟢活跃 (${lcStats.active})` },
+          { id: 'active', label: `🟢活跃/静默 (${lcStats.active + lcStats.idle})` },
           { id: 'pending_ai_compress', label: `🤖待AI (${lcStats.pendingAi})` },
           { id: 'compressed', label: `🗜沉淀 (${lcStats.compressed})` },
           { id: 'frozen', label: `❄️冻结 (${lcStats.frozen})` },
@@ -2766,7 +2781,15 @@
         shadow.querySelectorAll('[data-mdel]').forEach((b) => {
           b.onclick = () => {
             const id = b.getAttribute('data-mdel');
-            void saveState({ memories: (wbState.memories || []).filter((m) => m.id !== id) });
+            const target = (wbState.memories || []).find((m) => m.id === id);
+            const nextDismissed = [...(wbState.dismissedConvIds || [])];
+            if (target && target.sourceConvId && !nextDismissed.includes(target.sourceConvId)) {
+              nextDismissed.unshift(target.sourceConvId);
+            }
+            void saveState({
+              memories: (wbState.memories || []).filter((m) => m.id !== id),
+              dismissedConvIds: nextDismissed.slice(0, 120),
+            });
           };
         });
         shadow.getElementById('bExtractMem').onclick = () => {
@@ -4092,6 +4115,10 @@
           if (busy || aiBusyNow) lastCacheWarmAt = Date.now();
           aiBusyNow = busy;
           if (busy && unfocused) updateDocTitleBadge('[✦ 推演中]');
+          if (wasBusy && !busy) {
+            // Auto-refresh permanent vault state right after AI finishes (catches external CLI apply-ai updates live!)
+            setTimeout(() => { void reloadWbStateQuietly(); }, 900);
+          }
           if (wasBusy && !busy && unfocused) {
             const durTag = lastThinkDurSec >= 1 ? `（耗时 ${lastThinkDurSec.toFixed(1)}s）` : '';
             void pushShaoOuNotification({

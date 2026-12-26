@@ -13,6 +13,7 @@
  *   node scripts/cli.js auto-heal  — Run silent self-healing guardian check
  */
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
@@ -89,6 +90,12 @@ function runDoctor() {
   } catch {}
   add('Theme Pack protocol manifest', packOk, packOk ? `${packName} (shaoou-prism-pack/1)` : 'Invalid or missing');
 
+  // 4b. Permanent Memory Vault & 4-State Lifecycle CLI
+  const memVaultPath = path.join(os.homedir(), '.gemini', 'antigravity', 'shaoou-memory', 'state.json');
+  const memLcSrc = path.join(ROOT, 'patch', 'fatuiMemoryLifecycle.js');
+  const hasVault = fs.existsSync(memVaultPath);
+  add('Permanent Memory Vault & CLI', fs.existsSync(memLcSrc), hasVault ? '~/.gemini/antigravity/shaoou-memory active' : 'Ready (creates on first launch)');
+
   // 5. Antigravity installation & live status
   const liveVer = readAsarVer(LIVE_ASAR);
   const bakVer = readAsarVer(BAK_ASAR);
@@ -109,7 +116,7 @@ function runDoctor() {
   }
 
   console.log('\n╔══════════════════════════════════════════════════════════════════╗');
-  console.log('║        ✦ ShaoOu Prism v9.0 · Environment & Theme Doctor         ║');
+  console.log('║        ✦ ShaoOu Prism v9.8 · Environment & Theme Doctor         ║');
   console.log('╚══════════════════════════════════════════════════════════════════╝');
   for (const r of rows) {
     const icon = r.status === 'PASS' ? '✓' : '!';

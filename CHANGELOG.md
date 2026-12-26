@@ -1,5 +1,11 @@
 # Changelog
 
+## v9.8.1 (2026-12-26) — Hardening Review Polish for Memory Lifecycle Engine
+- **Windows PowerShell Quote-Safe CLI (`--stdin` + Atomic Writes)**: Upgraded `memory-lifecycle.js apply-ai` to support `--stdin` piping with UTF-8 BOM stripping and atomic `tmp` + `renameSync` writes, eliminating PowerShell quote-stripping issues on Chinese JSON payloads.
+- **Deleted Session Tombstones (`dismissedConvIds`)**: Deleting an auto-digested session memory now records a tombstone so future scans never resurrect explicitly deleted conversations.
+- **Live UI Auto-Sync & Exact Filter Counts**: Workbench `角色与记忆` now auto-reloads `state.json` on tab switch and right after AI finishes a turn (immediately reflecting external `apply-ai` updates), and aligns the `🟢活跃/静默` filter chip count 1:1 with displayed items.
+- **CLI Doctor & README Sync**: Added Permanent Memory Vault check to `npm run doctor` and updated `README.md` with the v9.8 flagship memory architecture.
+
 ## v9.8.0 (2026-12-26) — 4-State Conversation Memory Lifecycle & Day-3 AI Deep Distillation
 - **4-State Memory Lifecycle Engine (`patch/fatuiMemoryLifecycle.js`, shared by Main Process & standalone CLI `shaoou-theme/scripts/memory-lifecycle.js`)**:
   - **Strict Real-Interaction Detection**: Tracks only genuine `USER_INPUT` timestamps from `transcript.jsonl` — passively clicking or viewing an older conversation never counts as a new message and never resets the silence timer.

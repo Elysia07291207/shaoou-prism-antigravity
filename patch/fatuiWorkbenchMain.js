@@ -200,6 +200,7 @@ function loadWorkbenchState(getThemeRoot, overrideDir) {
     memories: Array.isArray(st.memories) ? st.memories : [
       { id: 'm1', text: '偏好原生直觉、高颜值与实用并重的桌面交互体验。', tag: '偏好', pinned: true, createdAt: new Date().toISOString() },
     ],
+    dismissedConvIds: Array.isArray(st.dismissedConvIds) ? st.dismissedConvIds.slice(0, 120) : [],
     autoDigestEnabled: typeof st.autoDigestEnabled === 'boolean' ? st.autoDigestEnabled : true,
     autoDigestMode: ['daily', 'new_session', 'manual'].includes(st.autoDigestMode) ? st.autoDigestMode : 'daily',
     autoDigestLastRun: typeof st.autoDigestLastRun === 'string' ? st.autoDigestLastRun : '',
@@ -758,6 +759,7 @@ function registerWorkbenchIpc(getThemeRoot) {
         days: opts.days || cur.autoDigestDays || 45,
         maxSessions: opts.maxSessions || 24,
         existingMemories: cur.memories || [],
+        dismissedConvIds: cur.dismissedConvIds || [],
         force,
       });
 
@@ -818,6 +820,7 @@ function registerWorkbenchIpc(getThemeRoot) {
         days: cur.autoDigestDays || 45,
         maxSessions: 24,
         existingMemories: cur.memories || [],
+        dismissedConvIds: cur.dismissedConvIds || [],
         force: false,
       });
       const pending = scan.pendingAi || [];
@@ -869,7 +872,7 @@ function registerWorkbenchIpc(getThemeRoot) {
       const prompt = [
         `1. 运行命令 \`node "${scriptPath}" scan\` 扫描近期会话并按「今日交互→总结｜连续3天无交互→待AI深度提炼｜压缩后再3天无交互→永久冻结」更新生命周期状态。`,
         '2. 检查返回 JSON 中的 `pendingAi` 数组：如果为空，直接简要汇报统计并结束；如果非空，对其中每一段满 3 天未交互的会话做一次性高密度 AI 深度提炼（每段 1 句 40~110 字中文，保留核心主题、最终结论与可复用经验）。',
-        `3. 将提炼结果写入临时 JSON 数组并运行 \`node "${scriptPath}" apply-ai --batch '<JSON>'\` 落盘到永久记忆库并同步原生 Rules。`,
+        `3. 将提炼结果 JSON 数组通过 stdin 管道写回永久记忆库（避免 PowerShell 引号转义问题）：\`@'\\n[{"convId":"...","summary":"..."}]\\n'@ | node "${scriptPath}" apply-ai --stdin\` 并同步原生 Rules。`,
       ].join(' ');
       const config = {
         builtin: 'schedule',

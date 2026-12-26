@@ -1,13 +1,13 @@
-# ✦ ShaoOu Prism · 少偶霜月奇械 (v9.6 Flagship)
+# ✦ ShaoOu Prism · 少偶霜月奇械 (v9.8 Flagship)
 
-> **Character-Native Optical UI, Real-Artist Animated Muse Island, Official-Art Dual-Harbinger Floating Code Spotlight, Web Audio Acoustic FX, Dual-Layer Windows Notification Center & Self-Healing Workbench Suite for Google Antigravity Desktop.**
+> **Character-Native Optical UI, Real-Artist Animated Muse Island, Official-Art Dual-Harbinger Floating Code Spotlight, Update-Proof 4-State AI Memory Vault, Web Audio Acoustic FX, Dual-Layer Windows Notification Center & Self-Healing Workbench Suite for Google Antigravity Desktop.**
 >
 > 专为 **Google Antigravity 桌面端（Windows `v2.43.x+`）** 打造的「原神 · 少女哥伦比娅 × 木偶桑多涅」角色原生级光学美化与全能工作台套件（开放 `theme-pack.json` 皮肤包协议）。
 
-![Version](https://img.shields.io/badge/version-9.6.0-ff8ec7)
+![Version](https://img.shields.io/badge/version-9.8.1-ff8ec7)
 ![Antigravity](https://img.shields.io/badge/Antigravity-v2.43.x+-8fd9f7)
 ![License](https://img.shields.io/badge/license-MIT-dfc289)
-![Tests](https://img.shields.io/badge/tests-10%2F10%20passing-4ade80)
+![Tests](https://img.shields.io/badge/tests-13%2F13%20passing-4ade80)
 
 <p align="center">
   <img src="docs/demo-preview.webp" alt="ShaoOu Prism v9.6 Live Motion Showcase" width="880" />
@@ -30,6 +30,7 @@
 | **输入框与导览** | 原生单调框 | **流光棱镜胶囊输入框** + **活体双人 Q 版桌宠 & 智能 ABC 快捷回复卡** + **锚定式 3D 霜月炼金上下文试管（含 KV Cache 5 分钟保鲜倒计时）** + **右侧交互式对话导览滑轨（Minimap）** |
 | **通知与后台提醒** | 窗口失焦只有一声“叮”，不知谁完成 | **「霜月星讯」双层通知中心**：窗口失焦/最小化自动弹出 **Windows 系统级通知栏弹窗**（任务完成 / 等待批准 / 后台会话完成），点击自动唤起窗口并秒切该会话；内置铃铛历史面板 + 玻璃浮窗卡片 + 任务栏标题态同步 + 免打扰 (DND) |
 | **声学与代码浮空解说** | 静音交互、长代码难读 | **「少偶双席 · 代码浮空解说台」**（点击 `✦ 少偶解说`，左右两侧浮现少女讲述用处与效果、木偶点评工程优点，纯粹屏幕浮层**零改动原文件**）+ **零体积 Web Audio 声学反馈** + **代码折叠/复制条** + **思考耗时胶囊** |
+| **永久记忆与 AI 精炼** | 切会话失忆，主题一更新配置就丢 | **独立永久记忆库 (`~/.gemini/antigravity/shaoou-memory`) + 4 态生命周期引擎**：只识别真实发送消息（点开看一眼不算）→ 当日活跃自动总结 → **连续 3 天无交互触发一次性 AI 模型深度提炼**（支持一键当前 AI / 原生每日定时任务 / 可选直连 Gemini/OpenAI/Ollama）→ **再静默 3 天永久冻结**不再重复压缩，实时同步原生 Rules |
 | **开放扩展生态** | 写死单角色，别人难以复用 | 保持「少偶」为默认旗舰，开放标准 **`theme-pack.json` 角色皮肤包协议**（`npm run pack:export` / `pack:import` 或调音台一键热导入），任何推都能零代码套用全套引擎 |
 | **抗更新与工程质量** | 官方一更新主题就废、甚至白屏 | **无感自动自愈守护（`ShaoOuAutoHeal`）** + 跨版本汉化降级防白屏 + 完整 **`doctor` 体检 CLI** 与 **`npm test` 自动化验证** |
 
