@@ -196,6 +196,151 @@
       return true;
     }
 
+    // === Native Antigravity /compact Slash-Command Trigger (Never sends plain text "/compact"!) ===
+    function dispatchEditorText(editor, chunk, replaceAll) {
+      editor.focus();
+      if (editor.tagName === 'TEXTAREA' || editor.tagName === 'INPUT') {
+        const proto = editor.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+        const next = replaceAll ? chunk : ((editor.value || '') + chunk);
+        if (setter) setter.call(editor, next);
+        else editor.value = next;
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: chunk }));
+        editor.dispatchEvent(new Event('change', { bubbles: true }));
+        return;
+      }
+      if (replaceAll) {
+        const sel = window.getSelection();
+        if (sel) {
+          const r = document.createRange();
+          r.selectNodeContents(editor);
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
+        try { document.execCommand && document.execCommand('delete', false); } catch {}
+      }
+      try {
+        editor.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: chunk }));
+      } catch {}
+      const inserted = document.execCommand && document.execCommand('insertText', false, chunk);
+      if (!inserted) {
+        editor.textContent = replaceAll ? chunk : ((editor.textContent || '') + chunk);
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: chunk }));
+      }
+    }
+
+    function findVisibleCompactCommandItem() {
+      const popSel = '[role="listbox"], [role="menu"], [cmdk-list], [data-radix-popper-content-wrapper], [data-floating-ui-portal], [class*="slash" i], [class*="command" i], [class*="suggestion" i], [class*="popover" i], [class*="autocomplete" i]';
+      const containers = Array.from(document.querySelectorAll(popSel)).filter((el) => {
+        if (!el || el.closest('#shaoou-wb-root, #shaoou-studio-host, [data-so-model-menu="1"]')) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 60 && r.height > 20;
+      });
+      for (const box of containers) {
+        const items = Array.from(box.querySelectorAll('[role="option"], [role="menuitem"], [cmdk-item], button, li, [tabindex]'));
+        for (const it of items) {
+          const r = it.getBoundingClientRect();
+          if (r.width < 30 || r.height < 14) continue;
+          const txt = String(it.innerText || it.textContent || '').replace(/\s+/g, ' ').trim();
+          if (/^\/?compact\b|\/compact\b|压缩上下文|总结并压缩/i.test(txt)) {
+            return it;
+          }
+        }
+      }
+      return null;
+    }
+
+    function triggerNativeCompact() {
+      // 0. If Antigravity exposes a direct visible Compact UI button, click it first
+      const directBtn = Array.from(document.querySelectorAll('button, [role="button"]')).find((b) => {
+        if (!b || b.disabled || b.closest('#shaoou-wb-root, #shaoou-studio-host')) return false;
+        const r = b.getBoundingClientRect();
+        if (r.width < 12 || r.height < 12) return false;
+        const lbl = `${b.getAttribute('aria-label') || ''} ${b.getAttribute('title') || ''} ${b.textContent || ''}`.trim();
+        return /^(compact|compact conversation|压缩上下文)$/i.test(lbl);
+      });
+      if (directBtn) {
+        directBtn.click();
+        wbToast('🗜 已触发原生上下文压缩！');
+        return true;
+      }
+
+      const { card, editor } = getComposerEditor();
+      if (!editor) {
+        wbToast('未检测到输入框，请先切到对话视图');
+        return false;
+      }
+
+      // 1. Clear editor & type '/' first so Antigravity's slash-command suggestion popup opens natively
+      try {
+        editor.focus();
+        dispatchEditorText(editor, '', true);
+        editor.dispatchEvent(new KeyboardEvent('keydown', { key: '/', code: 'Slash', keyCode: 191, which: 191, bubbles: true, cancelable: true }));
+        dispatchEditorText(editor, '/', false);
+        editor.dispatchEvent(new KeyboardEvent('keyup', { key: '/', code: 'Slash', keyCode: 191, which: 191, bubbles: true }));
+      } catch {}
+
+      // 2. Type 'compact' right after '/' so the slash menu filters to /compact
+      setTimeout(() => {
+        try {
+          dispatchEditorText(editor, 'compact', false);
+          editor.dispatchEvent(new KeyboardEvent('keyup', { key: 't', code: 'KeyT', bubbles: true }));
+        } catch {}
+
+        // 3. Poll for the native /compact slash-command popup option (up to 720ms)
+        let attempts = 0;
+        const pollPopup = () => {
+          attempts++;
+          const opt = findVisibleCompactCommandItem();
+          if (opt) {
+            try {
+              opt.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+              opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+              opt.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+              opt.click();
+            } catch {
+              try { opt.click(); } catch {}
+            }
+            // 4. After selecting the slash command item, check if it executed immediately or turned into a command chip
+            setTimeout(() => {
+              try {
+                const rawNow = (editor.tagName === 'TEXTAREA' || editor.tagName === 'INPUT')
+                  ? String(editor.value || '').trim()
+                  : String(editor.textContent || '').trim();
+                if (!rawNow) {
+                  wbToast('🗜 已触发原生 /compact 压缩上下文！');
+                  return;
+                }
+                const hasChip = Boolean(
+                  editor.querySelector && editor.querySelector('[contenteditable="false"], [data-lexical-decorator], [class*="chip" i], [class*="pill" i], [class*="tag" i], [class*="command" i], [class*="slash" i]')
+                );
+                if (hasChip || rawNow !== '/compact') {
+                  const sendBtn = card && card.querySelector('button[aria-label*="Send"], button[aria-label*="发送"], button[type="submit"]');
+                  if (sendBtn && !sendBtn.disabled) sendBtn.click();
+                  else editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+                  wbToast('🗜 已提交原生 /compact 压缩指令！');
+                } else {
+                  // Safety guard: never send plain un-converted "/compact" text as a chat message!
+                  editor.focus();
+                  wbToast('✦ 已选中 /compact，请按一下回车键确认执行压缩');
+                }
+              } catch {}
+            }, 220);
+            return;
+          }
+          if (attempts < 6) {
+            setTimeout(pollPopup, 120);
+          } else {
+            // Safety guard: slash popup didn't appear — DO NOT send raw plain text "/compact"!
+            editor.focus();
+            wbToast('✦ 已填入 /compact（请点选上方斜杠命令或按回车执行，避免误发普通消息）');
+          }
+        };
+        setTimeout(pollPopup, 180);
+      }, 110);
+      return true;
+    }
+
     function syncPinnedBodyClass() {
       const pinnedActive = drawerOpen && !!wbState.dockPinned;
       document.documentElement.style.setProperty('--so-wb-width', `${dockWidth + 12}px`);
@@ -1078,7 +1223,7 @@
       $('bVialClose').onclick = () => { const p = $('wbVialPop'); if (p) p.classList.remove('open'); };
       $('bVialCompact').onclick = () => {
         const p = $('wbVialPop'); if (p) p.classList.remove('open');
-        injectToComposer('/compact', true);
+        triggerNativeCompact();
       };
       // ObsidianPrism-style smooth drag resize (340..580px)
       const resizer = $('wbResizer');
@@ -1570,7 +1715,106 @@
       updateAlchemyVial();
     }
 
+    let realCtxCache = { key: '', at: 0, pending: false, data: null };
+
+    function detectActiveConvInfo() {
+      const uuidRe = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+      let convId = '';
+      try {
+        const hrefM = String(window.location.href || '').match(uuidRe);
+        if (hrefM) convId = hrefM[0].toLowerCase();
+      } catch {}
+
+      let convTitle = '';
+      try {
+        const sb = document.querySelector('[data-testid="conversation-list-sidebar"]') || document.querySelector('.bg-sidebar');
+        if (sb) {
+          const active = sb.querySelector('[aria-current="page"], [aria-selected="true"], [data-active="true"], .bg-sidebar-accent');
+          if (active) {
+            if (!convId) {
+              const attrs = [active.getAttribute('href'), active.getAttribute('data-conversation-id'), active.getAttribute('data-id'), active.id, active.closest && active.closest('a')?.getAttribute('href')];
+              for (const a of attrs) {
+                const m = String(a || '').match(uuidRe);
+                if (m) { convId = m[0].toLowerCase(); break; }
+              }
+            }
+            const t = String(active.innerText || active.textContent || '').split(/\r?\n/)[0].replace(/\s+/g, ' ').trim();
+            if (t && t.length >= 2) convTitle = t.slice(0, 64);
+          }
+        }
+        // Fallback: top header breadcrumb (e.g. "工作区 / GitHub 反重力主题与汉化插件")
+        if (!convTitle) {
+          const hdrs = document.querySelectorAll('header, [role="banner"], [class*="breadcrumb" i], [class*="header" i]');
+          for (const h of hdrs) {
+            if (h.closest && h.closest('#shaoou-wb-root, #shaoou-studio-host')) continue;
+            const r = h.getBoundingClientRect();
+            if (r.top > 72 || r.height > 64 || r.width < 120) continue;
+            const raw = String(h.innerText || h.textContent || '').split(/\r?\n/)[0].trim();
+            if (raw.includes('/')) {
+              const seg = raw.split('/').pop().replace(/\s+/g, ' ').trim();
+              if (seg && seg.length >= 2 && seg.length <= 64) { convTitle = seg; break; }
+            }
+          }
+        }
+      } catch {}
+      if (!convTitle) convTitle = getCurrentConvTitle();
+
+      let snippet = '';
+      try {
+        const mainArea = document.querySelector('main, [role="main"]');
+        if (mainArea) {
+          const blocks = mainArea.querySelectorAll('p, [class*="markdown" i], [class*="prose" i]');
+          for (let i = blocks.length - 1; i >= 0; i--) {
+            const b = blocks[i];
+            if (b.closest && b.closest('textarea, [contenteditable="true"], #shaoou-wb-root')) continue;
+            const s = String(b.innerText || b.textContent || '').replace(/\s+/g, ' ').trim();
+            if (s.length >= 16) { snippet = s.slice(0, 32); break; }
+          }
+        }
+      } catch {}
+      return { convId, convTitle, snippet };
+    }
+
+    function refreshRealContextMetrics(force) {
+      const info = detectActiveConvInfo();
+      const key = `${info.convId}|${info.convTitle}`;
+      const now = Date.now();
+      const switched = key !== realCtxCache.key;
+      if (switched) {
+        // Clear stale data from previous conversation immediately on switch
+        realCtxCache = { key, at: 0, pending: false, data: null };
+      }
+      if (!force && !switched && (realCtxCache.pending || (now - realCtxCache.at) < 3500)) return;
+      realCtxCache.pending = true;
+      realCtxCache.at = now;
+      ipc.invoke('shaoou:wb-context-metrics', info).then((res) => {
+        realCtxCache.pending = false;
+        if (realCtxCache.key !== key) return; // stale response from an earlier conversation
+        realCtxCache.at = Date.now();
+        realCtxCache.data = (res && res.ok) ? res : null;
+        renderAlchemyVialDisplay();
+      }).catch(() => {
+        realCtxCache.pending = false;
+      });
+    }
+
     function computeContextMetrics() {
+      // Priority 1: Authoritative real token counts read from Antigravity's transcript.jsonl for THIS conversation
+      const real = realCtxCache.data;
+      if (real && real.ok && typeof real.estTokensK === 'number') {
+        return {
+          estTokensK: real.estTokensK,
+          limitK: real.limitK || 512,
+          pct: real.pct,
+          turns: real.stepCount || 0,
+          cacheReadK: real.cacheReadK || 0,
+          cacheHitPct: real.cacheHitPct || 0,
+          lastTurnAt: real.lastTurnAt || 0,
+          justCompacted: Boolean(real.justCompacted),
+          isReal: true,
+        };
+      }
+      // Priority 2: Broad DOM fallback (works even before transcript.jsonl flushes on a brand-new chat)
       let chars = 0;
       let turns = 0;
       document.querySelectorAll('[data-testid="user-message-bubble"], .agy-user-bubble').forEach((n) => {
@@ -1580,46 +1824,77 @@
       document.querySelectorAll('[data-testid="planner-response-text"]').forEach((n) => {
         chars += (n.textContent || '').length;
       });
-      const estTokensK = Math.max(4, Math.round((chars * 0.72) / 1000) + 6);
-      const pct = Math.min(98, Math.max(4, Math.round((estTokensK / 512) * 100)));
-      return { estTokensK, pct, turns };
+      if (chars === 0) {
+        const mainArea = document.querySelector('main, [role="main"]');
+        if (mainArea) {
+          const cloneLen = (mainArea.innerText || '').length;
+          const comp = getComposerEditor();
+          const compLen = comp && comp.card ? (comp.card.innerText || '').length : 0;
+          chars = Math.max(0, cloneLen - compLen - 160);
+        }
+      }
+      if (chars < 80) {
+        return { estTokensK: 0, limitK: 512, pct: 0, turns: 0, cacheReadK: 0, cacheHitPct: 0, lastTurnAt: 0, justCompacted: false, isReal: false };
+      }
+      const estTokensK = Math.max(2, Math.round((chars * 0.72) / 1000) + 8);
+      const pct = Math.min(98, Math.max(1, Math.round((estTokensK / 512) * 100)));
+      return { estTokensK, limitK: 512, pct, turns, cacheReadK: 0, cacheHitPct: 0, lastTurnAt: 0, justCompacted: false, isReal: false };
     }
 
-    function getCacheWarmthInfo() {
-      const elapsed = Math.max(0, Date.now() - lastCacheWarmAt);
+    function getCacheWarmthInfo(metrics) {
+      const refTs = (metrics && metrics.lastTurnAt > 0) ? metrics.lastTurnAt : lastCacheWarmAt;
+      const elapsed = Math.max(0, Date.now() - refTs);
       const remMs = Math.max(0, CACHE_TTL_MS - elapsed);
       const remSec = Math.ceil(remMs / 1000);
       const mm = Math.floor(remSec / 60);
       const ss = String(remSec % 60).padStart(2, '0');
-      if (aiBusyNow) return { state: 'hot', badge: '⚡推演', text: '⚡ 霜月推演中 · 缓存活跃' };
-      if (remSec <= 0) return { state: 'cold', badge: '', text: '❄ 缓存已冷却（下轮将重新预热）' };
-      if (remSec <= 75) return { state: 'warn', badge: `⏳${mm}:${ss}`, text: `⏳ 缓存即将冷却 · 剩 ${mm}:${ss}（续聊省额）` };
-      return { state: 'hot', badge: `⚡${mm}m`, text: `⚡ 缓存热命中 · 剩 ${mm}:${ss}（续聊极省额）` };
+      const hitTag = (metrics && metrics.cacheHitPct > 0) ? ` · 命中 ${metrics.cacheHitPct}%` : '';
+      if (aiBusyNow) return { state: 'hot', badge: '⚡推演', text: `⚡ 霜月推演中 · 缓存活跃${hitTag}` };
+      if (metrics && metrics.estTokensK === 0) return { state: 'cold', badge: '', text: '✦ 全新会话 · 准备就绪' };
+      if (remSec <= 0) return { state: 'cold', badge: '', text: `❄ 缓存已冷却${hitTag}（下轮将重新预热）` };
+      if (remSec <= 75) return { state: 'warn', badge: `⏳${mm}:${ss}`, text: `⏳ 缓存即将冷却 · 剩 ${mm}:${ss}${hitTag}` };
+      return { state: 'hot', badge: `⚡${mm}m`, text: `⚡ 缓存热命中 · 剩 ${mm}:${ss}${hitTag}` };
     }
 
-    function updateAlchemyVial() {
+    function renderAlchemyVialDisplay() {
       const m = computeContextMetrics();
       const liq = shadow && shadow.getElementById('wbTubeLiq');
       const big = shadow && shadow.getElementById('wbVialBig');
       const sub = shadow && shadow.getElementById('wbVialSub');
       const cEl = shadow && shadow.getElementById('wbVialCache');
-      const cw = getCacheWarmthInfo();
+      const cw = getCacheWarmthInfo(m);
       if (liq) {
-        liq.style.height = `${Math.max(12, m.pct)}%`;
+        liq.style.height = `${m.pct === 0 ? 6 : Math.max(12, m.pct)}%`;
         liq.style.background = m.pct > 75
           ? 'linear-gradient(180deg, #FBBF24 0%, #EE82AB 55%, #DC2626 100%)'
           : m.pct > 45
             ? 'linear-gradient(180deg, #8FD9F7 0%, #EE82AB 65%, #C94D60 100%)'
             : 'linear-gradient(180deg, #AEE8FF 0%, #76B8FA 55%, #EE82AB 100%)';
       }
-      if (big) big.textContent = `${m.estTokensK}K`;
-      if (sub) sub.textContent = `已进行 ${m.turns} 轮对话（约占 512K 的 ${m.pct}%），${m.pct > 65 ? '建议释放压缩上下文' : '霜月魔药水位平稳'}。`;
+      if (big) big.textContent = m.estTokensK > 0 ? `${m.estTokensK}K` : '0K';
+      if (sub) {
+        if (m.estTokensK === 0) {
+          sub.textContent = '全新对话尚未产生上下文占用，思维清澈。';
+        } else if (m.justCompacted) {
+          sub.textContent = `刚刚完成上下文压缩（当前约 ${m.estTokensK}K / ${m.limitK}K），霜月魔药已恢复清澈。`;
+        } else if (m.isReal) {
+          const advice = m.pct >= 70 ? '水位偏高，建议点击下方压缩上下文！' : (m.pct >= 45 ? '上下文渐丰，可随时按需压缩' : '霜月魔药水位平稳');
+          sub.textContent = `实时占用 ${m.estTokensK}K / ${m.limitK}K（${m.pct}%），${advice}`;
+        } else {
+          sub.textContent = `当前估算约 ${m.estTokensK}K / ${m.limitK}K（${m.pct}%），${m.pct > 65 ? '建议释放压缩上下文' : '霜月魔药水位平稳'}。`;
+        }
+      }
       if (cEl) {
         cEl.textContent = cw.text;
         cEl.className = `wb-vial-cache${cw.state === 'warn' ? ' warn' : cw.state === 'cold' ? ' cold' : ''}`;
       }
       const ringPct = document.getElementById('soCtxRingPct');
       if (ringPct) ringPct.textContent = cw.badge ? `${m.pct}% ${cw.badge}` : `${m.pct}%`;
+    }
+
+    function updateAlchemyVial(forceReal) {
+      refreshRealContextMetrics(Boolean(forceReal));
+      renderAlchemyVialDisplay();
     }
 
     function positionAlchemyVial(anchorEl) {
@@ -1644,7 +1919,7 @@
     }
 
     function toggleAlchemyVial(anchorEl) {
-      updateAlchemyVial();
+      updateAlchemyVial(true);
       const pop = shadow && shadow.getElementById('wbVialPop');
       if (!pop) return;
       const willOpen = !pop.classList.contains('open');
@@ -1709,7 +1984,7 @@
         } },
         { k: 'plan 规划', icon: ICONS.quest, title: '插入 /plan 深度规划', run: () => injectToComposer('/plan ', false) },
         { k: 'boost 深度', icon: ICONS.prism, title: '插入 /boost 深度思考', run: () => injectToComposer('/boost ', false) },
-        { k: 'compact 压缩', icon: ICONS.term, title: '执行 /compact 压缩上下文', run: () => injectToComposer('/compact', true) },
+        { k: 'compact 压缩', icon: ICONS.term, title: '执行 /compact 压缩上下文', run: () => triggerNativeCompact() },
       ];
       for (const p of (wbState.personas || [])) {
         cmds.push({
@@ -2451,7 +2726,12 @@
         shadow.querySelectorAll('[data-slash]').forEach((b) => {
           b.onclick = () => {
             const c = b.getAttribute('data-slash') || '';
-            if (injectToComposer(c, !c.endsWith(' ')) && !wbState.dockPinned) closeDrawer();
+            if (c.trim() === '/compact') {
+              triggerNativeCompact();
+              if (!wbState.dockPinned) closeDrawer();
+            } else if (injectToComposer(c, !c.endsWith(' ')) && !wbState.dockPinned) {
+              closeDrawer();
+            }
           };
         });
         shadow.querySelectorAll('[data-srun]').forEach((el) => {

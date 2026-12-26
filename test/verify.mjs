@@ -81,8 +81,8 @@ test('Manifest (plugin.json) & default config.json are valid JSON with v9.6 meta
   const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin', 'plugin.json'), 'utf8'));
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'config.json'), 'utf8'));
   const pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'theme-pack.json'), 'utf8'));
-  assert.equal(pkg.version, '9.6.0');
-  assert.equal(plugin.version, '9.6.0');
+  assert.equal(pkg.version, '9.6.1');
+  assert.equal(plugin.version, '9.6.1');
   assert.equal(pack.schema, 'shaoou-prism-pack/1');
   assert.ok(cfg.wallpaperOpacity >= 0.8 && cfg.wallpaperOpacity <= 1.0);
   assert.equal(cfg.enableDesktopNotifications, true);
@@ -196,6 +196,37 @@ test('No legacy ugly procedural canvas cat code remains in fatuiWorkbench.js', (
   const wb = fs.readFileSync(path.join(ROOT, 'patch', 'fatuiWorkbench.js'), 'utf8');
   assert.ok(!wb.includes('drawColumbinaCat'), 'Legacy procedural canvas cat still present!');
   assert.ok(wb.includes('wbMuseImg'), 'Real-artist Muse WebP image tag missing!');
+  assert.ok(wb.includes('triggerNativeCompact') && wb.includes('shaoou:wb-context-metrics'), 'Real context telemetry or native /compact trigger missing!');
+});
+
+await test('Real transcript context telemetry parses exact token usage & post-compaction CHECKPOINT cleanly', async () => {
+  const os = await import('node:os');
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const { parseTranscriptTail } = req(path.join(ROOT, 'patch', 'fatuiWorkbenchMain.js'));
+  const tmpFile = path.join(os.tmpdir(), `shaoou-ctx-test-${Date.now()}.jsonl`);
+  try {
+    // Case 1: High-context active conversation (~350K / 512K = 68%)
+    fs.writeFileSync(tmpFile, [
+      JSON.stringify({ step_index: 12, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-12-26T13:05:00Z', input_tokens: 4200, cache_read_tokens: 345800, output_tokens: 600 }),
+    ].join('\n') + '\n', 'utf8');
+    const r1 = parseTranscriptTail(tmpFile);
+    assert.equal(r1.estTokensK, 350);
+    assert.equal(r1.pct, 68);
+    assert.equal(r1.cacheHitPct, 99);
+    assert.equal(r1.justCompacted, false);
+
+    // Case 2: Immediately after a CHECKPOINT compaction -> resets cleanly to post-summary size (~6K, ~1%)
+    fs.appendFileSync(tmpFile, JSON.stringify({
+      step_index: 13, source: 'SYSTEM', type: 'CHECKPOINT', created_at: '2026-12-26T13:06:00Z',
+      input_tokens: 14000, cache_read_tokens: 503000, content: '# Resuming from a compaction\nSummary text...',
+    }) + '\n', 'utf8');
+    const r2 = parseTranscriptTail(tmpFile);
+    assert.equal(r2.justCompacted, true);
+    assert.ok(r2.estTokensK <= 15 && r2.pct <= 5, `Post-compaction estimate too high: ${JSON.stringify(r2)}`);
+  } finally {
+    try { fs.unlinkSync(tmpFile); } catch {}
+  }
 });
 
 console.log(`\nDone: ${passed} tests passed.\n`);

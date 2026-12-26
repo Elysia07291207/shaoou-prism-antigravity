@@ -13,7 +13,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFile, exec } = require('node:child_process');
-const { ipcMain, dialog, BrowserWindow, shell } = require('electron');
+let _electron = {};
+try { _electron = require('electron'); } catch {}
+const { ipcMain, dialog, BrowserWindow, shell } = _electron;
 
 const DEFAULT_WORKSPACE = (() => {
   const candidates = [
@@ -576,6 +578,15 @@ function registerWorkbenchIpc(getThemeRoot) {
     });
   });
 
+  // === Real Per-Conversation Context Telemetry (Reads Antigravity's own transcript.jsonl + DB read-only) ===
+  ipcMain.handle('shaoou:wb-context-metrics', (_e, payload) => {
+    try {
+      return readRealConversationContext(payload || {});
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
+    }
+  });
+
   // === Export Conversation Markdown ===
   ipcMain.handle('shaoou:wb-export-md', (_e, payload) => {
     try {
@@ -594,4 +605,181 @@ function registerWorkbenchIpc(getThemeRoot) {
   });
 }
 
-module.exports = { registerWorkbenchIpc };
+// === Real Per-Conversation Context Telemetry Reader (Zero External Deps, Read-Only, <1ms) ===
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const GENERIC_TITLES = new Set(['', '当前对话', '新建对话', '新对话', 'antigravity', 'new conversation', 'home', '主页']);
+const dbBufCache = new Map();
+
+function readFileCached(filePath, ttlMs = 2500) {
+  try {
+    if (!fs.existsSync(filePath)) return null;
+    const st = fs.statSync(filePath);
+    const now = Date.now();
+    const prev = dbBufCache.get(filePath);
+    if (prev && prev.mtimeMs === st.mtimeMs && prev.size === st.size && (now - prev.at) < ttlMs) {
+      return prev.buf;
+    }
+    const buf = fs.readFileSync(filePath);
+    dbBufCache.set(filePath, { buf, mtimeMs: st.mtimeMs, size: st.size, at: now });
+    return buf;
+  } catch {
+    return null;
+  }
+}
+
+function findConvIdInSummariesDb(antigravityDir, rawTitle) {
+  const cleaned = String(rawTitle || '').replace(/[…\.]{2,}$/, '').replace(/\s+/g, ' ').trim();
+  if (!cleaned || cleaned.length < 2 || GENERIC_TITLES.has(cleaned.toLowerCase())) return '';
+  const dbPath = path.join(antigravityDir, 'conversation_summaries.db');
+  const needles = [cleaned];
+  if (cleaned.length > 18) needles.push(cleaned.slice(0, 18));
+
+  for (const needleStr of needles) {
+    const needle = Buffer.from(needleStr, 'utf8');
+    if (needle.length < 2) continue;
+    for (const p of [`${dbPath}-wal`, dbPath]) {
+      const buf = readFileCached(p, 2500);
+      if (!buf || buf.length < needle.length + 36) continue;
+      let pos = 0;
+      let bestId = '';
+      while ((pos = buf.indexOf(needle, pos)) >= 0) {
+        const before = buf.subarray(Math.max(0, pos - 56), pos).toString('latin1');
+        const m = before.match(UUID_RE);
+        if (m) {
+          bestId = m[0].toLowerCase();
+          // In WAL, later occurrences are newer updates; in main DB, first exact match is fine
+          if (p === dbPath) return bestId;
+        }
+        pos += needle.length;
+      }
+      if (bestId) return bestId;
+    }
+  }
+  return '';
+}
+
+function findConvIdBySnippet(antigravityDir, rawSnippet) {
+  const snippet = String(rawSnippet || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  if (snippet.length < 12) return '';
+  const brainDir = path.join(antigravityDir, 'brain');
+  if (!fs.existsSync(brainDir)) return '';
+  try {
+    const candidates = fs.readdirSync(brainDir)
+      .filter((d) => UUID_RE.test(d))
+      .map((id) => {
+        const tp = path.join(brainDir, id, '.system_generated', 'logs', 'transcript.jsonl');
+        try {
+          const st = fs.statSync(tp);
+          return { id, tp, mtimeMs: st.mtimeMs, size: st.size };
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, 6);
+
+    for (const c of candidates) {
+      const fd = fs.openSync(c.tp, 'r');
+      try {
+        const len = Math.min(c.size, 65536);
+        const buf = Buffer.alloc(len);
+        fs.readSync(fd, buf, 0, len, Math.max(0, c.size - len));
+        if (buf.toString('utf8').includes(snippet)) return c.id;
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+  } catch {}
+  return '';
+}
+
+function parseTranscriptTail(transcriptPath) {
+  if (!transcriptPath || !fs.existsSync(transcriptPath)) return null;
+  const fd = fs.openSync(transcriptPath, 'r');
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.size) return { totalTokens: 0, estTokensK: 0, limitK: 512, pct: 0, cacheReadK: 0, cacheHitPct: 0, lastTurnAt: 0, stepCount: 0, justCompacted: false };
+    for (const chunkMax of [131072, 524288]) {
+      const readLen = Math.min(stat.size, chunkMax);
+      const startPos = Math.max(0, stat.size - readLen);
+      const buf = Buffer.alloc(readLen);
+      fs.readSync(fd, buf, 0, readLen, startPos);
+      const text = buf.toString('utf8');
+      const lines = text.split('\n');
+      if (startPos > 0) lines.shift(); // drop partial first line
+
+      let latestStep = 0;
+      let latestAt = 0;
+      let tokenRec = null;
+      let sawCheckpointAfterPlanner = false;
+
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const line = lines[i].trim();
+        if (!line || line[0] !== '{') continue;
+        let obj;
+        try { obj = JSON.parse(line); } catch { continue; }
+        if (!latestStep && typeof obj.step_index === 'number') latestStep = obj.step_index;
+        if (!latestAt && obj.created_at) {
+          const ts = Date.parse(obj.created_at);
+          if (Number.isFinite(ts)) latestAt = ts;
+        }
+        if (obj.type === 'CHECKPOINT' && !tokenRec) {
+          sawCheckpointAfterPlanner = true;
+        }
+        if (typeof obj.input_tokens === 'number' || typeof obj.cache_read_tokens === 'number') {
+          tokenRec = obj;
+          break;
+        }
+      }
+
+      if (tokenRec) {
+        const isCheckpoint = tokenRec.type === 'CHECKPOINT' || sawCheckpointAfterPlanner;
+        const inputTok = Number(tokenRec.input_tokens) || 0;
+        const cacheReadTok = Number(tokenRec.cache_read_tokens) || 0;
+        const totalTokens = isCheckpoint
+          ? Math.max(4000, Math.round(String(tokenRec.content || '').length * 0.45) + 3500)
+          : (inputTok + cacheReadTok);
+        const limitK = 512;
+        const estTokensK = Math.max(1, Math.round(totalTokens / 1000));
+        const pct = totalTokens > 0 ? Math.min(99, Math.max(1, Math.round((totalTokens / (limitK * 1000)) * 100))) : 0;
+        const cacheReadK = isCheckpoint ? 0 : Math.round(cacheReadTok / 1000);
+        const cacheHitPct = (!isCheckpoint && totalTokens > 0) ? Math.min(100, Math.round((cacheReadTok / totalTokens) * 100)) : 0;
+        const recAt = tokenRec.created_at ? Date.parse(tokenRec.created_at) : 0;
+        return {
+          totalTokens,
+          estTokensK,
+          limitK,
+          pct,
+          cacheReadK,
+          cacheHitPct,
+          lastTurnAt: Number.isFinite(recAt) && recAt > 0 ? recAt : latestAt,
+          stepCount: latestStep || Number(tokenRec.step_index) || 0,
+          justCompacted: isCheckpoint,
+        };
+      }
+      if (startPos === 0) break;
+    }
+    return null;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function readRealConversationContext(opts = {}) {
+  const antigravityDir = opts.antigravityDir || path.join(os.homedir(), '.gemini', 'antigravity');
+  let convId = '';
+  const rawId = String(opts.convId || '').trim();
+  const idMatch = rawId.match(UUID_RE);
+  if (idMatch) convId = idMatch[0].toLowerCase();
+  if (!convId && opts.convTitle) convId = findConvIdInSummariesDb(antigravityDir, opts.convTitle);
+  if (!convId && opts.snippet) convId = findConvIdBySnippet(antigravityDir, opts.snippet);
+  if (!convId) return { ok: false, reason: 'not_found' };
+
+  const tp = path.join(antigravityDir, 'brain', convId, '.system_generated', 'logs', 'transcript.jsonl');
+  const parsed = parseTranscriptTail(tp);
+  if (!parsed) return { ok: false, convId, reason: 'no_transcript' };
+  return Object.assign({ ok: true, source: 'transcript', convId }, parsed);
+}
+
+module.exports = { registerWorkbenchIpc, readRealConversationContext, parseTranscriptTail };
