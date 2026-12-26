@@ -142,10 +142,20 @@ Say "正在同步「少偶 · 霜月奇械」v3.1 专属资产到 $ThemeDst（�
 $savedUserCss = $null
 $savedExtraSlides = @()
 $tempExtraDir = Join-Path ([System.IO.Path]::GetTempPath()) ("shaoou-extra-slides-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$tempWbDir = Join-Path ([System.IO.Path]::GetTempPath()) ("shaoou-wb-backup-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$savedWorkbench = $false
 
 if (Test-Path $ThemeDst) {
     $userCssPath = Join-Path $ThemeDst 'user-override.css'
     if (Test-Path $userCssPath) { $savedUserCss = Get-Content $userCssPath -Raw -Encoding UTF8 }
+
+    # Preserve legacy workbench folder (belt-and-suspenders alongside permanent ~/.gemini/antigravity/shaoou-memory/)
+    $dstWb = Join-Path $ThemeDst 'workbench'
+    if (Test-Path $dstWb) {
+        Copy-Item $dstWb $tempWbDir -Recurse -Force
+        $savedWorkbench = $true
+        Say "已暂存本地工作台与记忆配置。" DarkCyan
+    }
 
     # Preserve any user-dropped extra images in hero-slides
     $dstSlides = Join-Path $ThemeDst 'assets\hero-slides'
@@ -183,6 +193,10 @@ if ($savedExtraSlides.Count -gt 0 -and (Test-Path $tempExtraDir)) {
         Copy-Item (Join-Path $tempExtraDir $name) (Join-Path $dstSlides $name) -Force
     }
     Remove-Item $tempExtraDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+if ($savedWorkbench -and (Test-Path $tempWbDir)) {
+    Copy-Item $tempWbDir (Join-Path $ThemeDst 'workbench') -Recurse -Force
+    Remove-Item $tempWbDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Stop-AntigravityAndWait

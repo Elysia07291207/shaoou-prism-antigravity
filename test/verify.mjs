@@ -76,13 +76,13 @@ test('All 4 real-artist Muse circular animated WebPs exist & have valid RIFF/WEB
   }
 });
 
-test('Manifest (plugin.json) & default config.json are valid JSON with v9.6 metadata', () => {
+test('Manifest (plugin.json) & default config.json are valid JSON with v9.7 metadata', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin', 'plugin.json'), 'utf8'));
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'config.json'), 'utf8'));
   const pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'theme-pack.json'), 'utf8'));
-  assert.equal(pkg.version, '9.6.2');
-  assert.equal(plugin.version, '9.6.2');
+  assert.equal(pkg.version, '9.7.0');
+  assert.equal(plugin.version, '9.7.0');
   assert.equal(pack.schema, 'shaoou-prism-pack/1');
   assert.ok(cfg.wallpaperOpacity >= 0.8 && cfg.wallpaperOpacity <= 1.0);
   assert.equal(cfg.enableDesktopNotifications, true);
@@ -226,6 +226,67 @@ await test('Real transcript context telemetry parses exact token usage & post-co
     assert.ok(r2.estTokensK <= 15 && r2.pct <= 5, `Post-compaction estimate too high: ${JSON.stringify(r2)}`);
   } finally {
     try { fs.unlinkSync(tmpFile); } catch {}
+  }
+});
+
+await test('Permanent Memory Vault survives updates, creates rolling backup, and auto-digests real conversations cleanly', async () => {
+  const os = await import('node:os');
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const {
+    digestRecentConversations,
+    loadWorkbenchState,
+    saveWorkbenchState,
+    parseMemoriesFromRulesMd,
+  } = req(path.join(ROOT, 'patch', 'fatuiWorkbenchMain.js'));
+
+  const tmpRoot = path.join(os.tmpdir(), `shaoou-mem-test-${Date.now()}`);
+  const vaultDir = path.join(tmpRoot, 'vault');
+  const rulesDir = path.join(tmpRoot, 'rules');
+  const agyDir = path.join(tmpRoot, 'agy');
+  const realConvId = '11111111-2222-3333-4444-555555555555';
+  const subConvId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  try {
+    // 1. Save manual pinned memory + verify rolling backup & native rules sync
+    saveWorkbenchState(null, {
+      memories: [{ id: 'm_manual', text: '永不丢失的用户核心偏好', tag: '偏好', pinned: true, createdAt: '2026-12-26T00:00:00Z' }],
+    }, { overrideDir: vaultDir, rulesDirOverride: rulesDir });
+    saveWorkbenchState(null, {
+      memories: [
+        { id: 'm_manual', text: '永不丢失的用户核心偏好', tag: '偏好', pinned: true, createdAt: '2026-12-26T00:00:00Z' },
+        { id: 'm_proj', text: 'ShaoOu Prism 项目规范', tag: '项目', pinned: false, createdAt: '2026-12-26T01:00:00Z' },
+      ],
+    }, { overrideDir: vaultDir, rulesDirOverride: rulesDir });
+    assert.ok(fs.existsSync(path.join(vaultDir, 'state.json')), 'state.json missing in permanent vault');
+    assert.ok(fs.existsSync(path.join(vaultDir, 'state.bak.json')), 'rolling state.bak.json missing');
+    const recovered = parseMemoriesFromRulesMd(path.join(rulesDir, 'shaoou-workbench.md'));
+    assert.ok(recovered.some((m) => m.text.includes('永不丢失的用户核心偏好') && m.pinned), 'rules recovery failed');
+
+    // 2. Create 1 real user conversation + 1 internal subagent conversation (zero USER_INPUT)
+    const realLog = path.join(agyDir, 'brain', realConvId, '.system_generated', 'logs', 'transcript.jsonl');
+    const subLog = path.join(agyDir, 'brain', subConvId, '.system_generated', 'logs', 'transcript.jsonl');
+    fs.mkdirSync(path.dirname(realLog), { recursive: true });
+    fs.mkdirSync(path.dirname(subLog), { recursive: true });
+    fs.writeFileSync(realLog, [
+      JSON.stringify({ type: 'USER_INPUT', created_at: '2026-12-26T10:00:00Z', content: '<USER_REQUEST>\n帮我把记忆存储改成永久目录，并每天自动总结会话\n</USER_REQUEST>' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-12-26T10:02:00Z', content: '已完成永久记忆库迁移并上线自动汇总引擎，测试全部通过。' }),
+    ].join('\n') + '\n', 'utf8');
+    fs.writeFileSync(subLog, [
+      JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-12-26T10:01:00Z', content: 'Internal subagent trace only, no user messages.' }),
+    ].join('\n') + '\n', 'utf8');
+
+    const cur = loadWorkbenchState(null, vaultDir);
+    const d1 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: cur.memories, days: 7 });
+    assert.equal(d1.added, 1, `Expected exactly 1 real conversation digested (skipping subagent), got ${d1.added}`);
+    assert.ok(d1.memories.some((m) => m.id === 'm_manual'), 'Manual pinned memory was lost!');
+    assert.ok(d1.memories.some((m) => m.sourceConvId === realConvId && m.tag === '会话摘要'), 'Digested conversation missing!');
+
+    // 3. Re-running with unchanged mtime skips duplicate work
+    const d2 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: d1.memories, days: 7 });
+    assert.equal(d2.added, 0);
+    assert.equal(d2.updated, 0);
+  } finally {
+    try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch {}
   }
 });
 

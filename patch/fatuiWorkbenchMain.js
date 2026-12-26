@@ -27,6 +27,8 @@ const DEFAULT_WORKSPACE = (() => {
   return candidates.find((p) => p && fs.existsSync(p)) || os.homedir();
 })();
 const HANAKO_HOME = path.join(os.homedir(), '.hanako');
+const ANTIGRAVITY_HOME = path.join(os.homedir(), '.gemini', 'antigravity');
+const PERMANENT_MEMORY_DIR = process.env.SHAOOU_MEMORY_DIR || path.join(ANTIGRAVITY_HOME, 'shaoou-memory');
 const PLUGIN_RULES_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'fatui-theme', 'rules');
 const IGNORE_DIRS = new Set(['node_modules', '.git', '.venv', 'venv', '__pycache__', 'dist', 'build', '.next', '.cache', 'target', '.idea']);
 
@@ -55,12 +57,100 @@ const DEFAULT_SNIPPETS = [
 ];
 
 let registered = false;
+let vaultMigrated = false;
 
-function getWorkbenchDir(getThemeRoot) {
-  const root = typeof getThemeRoot === 'function' ? getThemeRoot() : '';
-  const dir = root ? path.join(root, 'workbench') : path.join(os.homedir(), '.shaoou-workbench');
+function localDateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getPermanentMemoryDir(overrideDir) {
+  const dir = overrideDir || process.env.SHAOOU_MEMORY_DIR || PERMANENT_MEMORY_DIR;
   try { fs.mkdirSync(dir, { recursive: true }); } catch {}
   return dir;
+}
+
+function parseMemoriesFromRulesMd(mdPath) {
+  const out = [];
+  try {
+    if (!mdPath || !fs.existsSync(mdPath)) return out;
+    const txt = fs.readFileSync(mdPath, 'utf8');
+    const secMatch = txt.match(/##\s+Persistent Long-Term Memory([\s\S]*?)(?:\n##\s+|$)/);
+    if (!secMatch) return out;
+    for (const rawLine of secMatch[1].split(/\r?\n/)) {
+      const m = rawLine.match(/^\s*-\s+(📌\s*)?(?:\[([^\]]+)\]\s*)?(.+)$/);
+      if (!m) continue;
+      const text = m[3].trim();
+      if (!text || text.length < 3) continue;
+      out.push({
+        id: 'm_rec_' + out.length + '_' + Date.now(),
+        text,
+        tag: (m[2] || '恢复').trim(),
+        pinned: !!m[1],
+        createdAt: new Date().toISOString(),
+      });
+    }
+  } catch {}
+  return out;
+}
+
+function ensurePermanentVaultMigrated(getThemeRoot, targetDir) {
+  if (vaultMigrated && !targetDir) return;
+  const dir = getPermanentMemoryDir(targetDir);
+  const statePath = path.join(dir, 'state.json');
+  const boardPath = path.join(dir, 'chalkboard.md');
+
+  // Legacy locations (resources/shaoou-theme/workbench was wiped on theme/app updates!)
+  const legacyDirs = [];
+  const root = typeof getThemeRoot === 'function' ? getThemeRoot() : '';
+  if (root) legacyDirs.push(path.join(root, 'workbench'));
+  legacyDirs.push(path.join(os.homedir(), '.shaoou-workbench'));
+
+  if (!fs.existsSync(statePath)) {
+    let migrated = null;
+    for (const ldir of legacyDirs) {
+      const lp = path.join(ldir, 'state.json');
+      if (fs.existsSync(lp)) {
+        const parsed = readJsonSafe(lp, null);
+        if (parsed && typeof parsed === 'object') {
+          migrated = parsed;
+          break;
+        }
+      }
+    }
+    // Last-resort recovery from synced native rules file if state.json was lost
+    const rulesMems = parseMemoriesFromRulesMd(path.join(PLUGIN_RULES_DIR, 'shaoou-workbench.md'));
+    if (migrated) {
+      const existing = Array.isArray(migrated.memories) ? migrated.memories : [];
+      for (const rm of rulesMems) {
+        if (!existing.some((m) => m.text === rm.text)) existing.push(rm);
+      }
+      migrated.memories = existing;
+      writeJsonSafe(statePath, migrated);
+    } else if (rulesMems.length > 0) {
+      writeJsonSafe(statePath, { memories: rulesMems });
+    }
+  }
+
+  if (!fs.existsSync(boardPath)) {
+    for (const ldir of legacyDirs) {
+      const lb = path.join(ldir, 'chalkboard.md');
+      if (fs.existsSync(lb)) {
+        try {
+          const txt = fs.readFileSync(lb, 'utf8');
+          if (txt) { fs.writeFileSync(boardPath, txt, 'utf8'); break; }
+        } catch {}
+      }
+    }
+  }
+  if (!targetDir) vaultMigrated = true;
+}
+
+function getWorkbenchDir(getThemeRoot, overrideDir) {
+  ensurePermanentVaultMigrated(getThemeRoot, overrideDir);
+  return getPermanentMemoryDir(overrideDir);
 }
 
 function readJsonSafe(filePath, fallback) {
@@ -73,6 +163,15 @@ function readJsonSafe(filePath, fallback) {
 function writeJsonSafe(filePath, data) {
   try {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    // Keep a rolling backup before overwriting a non-empty state.json
+    if (path.basename(filePath) === 'state.json' && fs.existsSync(filePath)) {
+      try {
+        const prev = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        if (prev && Array.isArray(prev.memories) && prev.memories.length > 0) {
+          fs.copyFileSync(filePath, path.join(path.dirname(filePath), 'state.bak.json'));
+        }
+      } catch {}
+    }
     const tmp = `${filePath}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8');
     fs.renameSync(tmp, filePath);
@@ -82,18 +181,29 @@ function writeJsonSafe(filePath, data) {
   }
 }
 
-function loadWorkbenchState(getThemeRoot) {
-  const dir = getWorkbenchDir(getThemeRoot);
-  const st = readJsonSafe(path.join(dir, 'state.json'), {});
+function loadWorkbenchState(getThemeRoot, overrideDir) {
+  const dir = getWorkbenchDir(getThemeRoot, overrideDir);
+  const statePath = path.join(dir, 'state.json');
+  const bakPath = path.join(dir, 'state.bak.json');
+  let st = readJsonSafe(statePath, null);
+  if (!st || typeof st !== 'object') {
+    st = readJsonSafe(bakPath, {}) || {};
+  }
   return {
+    storageDir: dir,
     workspaceDir: (typeof st.workspaceDir === 'string' && st.workspaceDir && fs.existsSync(st.workspaceDir)) ? st.workspaceDir : DEFAULT_WORKSPACE,
     recentWorkspaces: Array.isArray(st.recentWorkspaces) && st.recentWorkspaces.length ? st.recentWorkspaces : [DEFAULT_WORKSPACE],
     activePersona: typeof st.activePersona === 'string' ? st.activePersona : 'default',
     personas: Array.isArray(st.personas) && st.personas.length ? st.personas : DEFAULT_PERSONAS,
     memoryEnabled: typeof st.memoryEnabled === 'boolean' ? st.memoryEnabled : true,
     memories: Array.isArray(st.memories) ? st.memories : [
-      { id: 'm1', text: '偏好原生直觉、高颜值与实用并重的桌面交互体验。', pinned: true, createdAt: new Date().toISOString() },
+      { id: 'm1', text: '偏好原生直觉、高颜值与实用并重的桌面交互体验。', tag: '偏好', pinned: true, createdAt: new Date().toISOString() },
     ],
+    autoDigestEnabled: typeof st.autoDigestEnabled === 'boolean' ? st.autoDigestEnabled : true,
+    autoDigestMode: ['daily', 'new_session', 'manual'].includes(st.autoDigestMode) ? st.autoDigestMode : 'daily',
+    autoDigestLastRun: typeof st.autoDigestLastRun === 'string' ? st.autoDigestLastRun : '',
+    autoDigestLastDate: typeof st.autoDigestLastDate === 'string' ? st.autoDigestLastDate : '',
+    autoDigestDays: (typeof st.autoDigestDays === 'number' && st.autoDigestDays >= 1 && st.autoDigestDays <= 60) ? st.autoDigestDays : 14,
     rules: Array.isArray(st.rules) && st.rules.length ? st.rules : DEFAULT_RULES,
     tasks: Array.isArray(st.tasks) ? st.tasks : [],
     snippets: Array.isArray(st.snippets) && st.snippets.length ? st.snippets : DEFAULT_SNIPPETS,
@@ -102,9 +212,10 @@ function loadWorkbenchState(getThemeRoot) {
   };
 }
 
-function syncNativeRulesFile(state) {
+function syncNativeRulesFile(state, rulesDirOverride) {
   try {
-    fs.mkdirSync(PLUGIN_RULES_DIR, { recursive: true });
+    const rDir = rulesDirOverride || PLUGIN_RULES_DIR;
+    fs.mkdirSync(rDir, { recursive: true });
     const persona = (state.personas || []).find((p) => p.id === state.activePersona) || DEFAULT_PERSONAS[0];
     const activeRules = (state.rules || []).filter((r) => r.enabled);
     const activeMems = state.memoryEnabled ? (state.memories || []) : [];
@@ -112,7 +223,7 @@ function syncNativeRulesFile(state) {
     const lines = [
       '# ShaoOu Workbench Active Persona, Memory & Rules',
       '',
-      '> Managed live by 少偶 · 霜月全能工作台 v5.0. Respect these user-configured preferences across sessions.',
+      '> Managed live by 少偶 · 霜月全能工作台 v9.7. Stored permanently in ~/.gemini/antigravity/shaoou-memory/ (survives theme & app updates).',
       '',
     ];
     if (persona && persona.prompt) {
@@ -127,24 +238,38 @@ function syncNativeRulesFile(state) {
       lines.push('');
     }
     if (activeMems.length > 0) {
-      lines.push('## Persistent Long-Term Memory');
-      const sorted = [...activeMems].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-      for (const m of sorted) {
-        const tag = m.tag ? `[${m.tag}] ` : '';
-        lines.push(`- ${m.pinned ? '📌 ' : ''}${tag}${m.text}`);
+      const manualMems = activeMems.filter((m) => !m.autoDigest || m.pinned)
+        .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+      const digestMems = activeMems.filter((m) => m.autoDigest && !m.pinned)
+        .sort((a, b) => String(b.sourceMtimeMs || b.createdAt || '').localeCompare(String(a.sourceMtimeMs || a.createdAt || '')))
+        .slice(0, 12);
+
+      if (manualMems.length > 0) {
+        lines.push('## Persistent Long-Term Memory');
+        for (const m of manualMems) {
+          const tag = m.tag ? `[${m.tag}] ` : '';
+          lines.push(`- ${m.pinned ? '📌 ' : ''}${tag}${m.text}`);
+        }
+        lines.push('');
       }
-      lines.push('');
+      if (digestMems.length > 0) {
+        lines.push('## Recent Session Digests (Auto-Summarized)');
+        for (const m of digestMems) {
+          lines.push(`- [会话摘要] ${m.text}`);
+        }
+        lines.push('');
+      }
     }
-    fs.writeFileSync(path.join(PLUGIN_RULES_DIR, 'shaoou-workbench.md'), lines.join('\n'), 'utf8');
+    fs.writeFileSync(path.join(rDir, 'shaoou-workbench.md'), lines.join('\n'), 'utf8');
   } catch {}
 }
 
-function saveWorkbenchState(getThemeRoot, nextState) {
-  const dir = getWorkbenchDir(getThemeRoot);
-  const cur = loadWorkbenchState(getThemeRoot);
-  const merged = Object.assign({}, cur, nextState || {});
+function saveWorkbenchState(getThemeRoot, nextState, opts = {}) {
+  const dir = getWorkbenchDir(getThemeRoot, opts.overrideDir);
+  const cur = loadWorkbenchState(getThemeRoot, opts.overrideDir);
+  const merged = Object.assign({}, cur, nextState || {}, { storageDir: dir });
   writeJsonSafe(path.join(dir, 'state.json'), merged);
-  syncNativeRulesFile(merged);
+  syncNativeRulesFile(merged, opts.rulesDirOverride);
   return merged;
 }
 
@@ -587,12 +712,62 @@ function registerWorkbenchIpc(getThemeRoot) {
     }
   });
 
+  // === Automatic Daily / New-Session Conversation Memory Digest (Zero-Token, Read-Only Scan -> Permanent Vault) ===
+  ipcMain.handle('shaoou:wb-memory-digest', (_e, payload) => {
+    try {
+      const opts = payload || {};
+      const cur = loadWorkbenchState(getThemeRoot);
+      const today = localDateKey();
+      const force = !!opts.force;
+      if (!force) {
+        if (!cur.autoDigestEnabled || cur.autoDigestMode === 'manual') {
+          return { ok: true, skipped: true, reason: 'disabled', state: cur };
+        }
+        if (cur.autoDigestMode === 'daily' && cur.autoDigestLastDate === today) {
+          return { ok: true, skipped: true, reason: 'already_ran_today', state: cur };
+        }
+      }
+      const res = digestRecentConversations({
+        antigravityDir: opts.antigravityDir || ANTIGRAVITY_HOME,
+        days: opts.days || cur.autoDigestDays || 14,
+        maxSessions: opts.maxSessions || 20,
+        existingMemories: cur.memories || [],
+        force,
+      });
+      const state = saveWorkbenchState(getThemeRoot, {
+        memories: res.memories,
+        autoDigestLastRun: new Date().toISOString(),
+        autoDigestLastDate: today,
+      });
+      return {
+        ok: true,
+        skipped: false,
+        added: res.added,
+        updated: res.updated,
+        totalScanned: res.totalScanned,
+        state,
+      };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
+    }
+  });
+
+  ipcMain.handle('shaoou:wb-memory-open-dir', async () => {
+    try {
+      const dir = getWorkbenchDir(getThemeRoot);
+      const err = await shell.openPath(dir);
+      return { ok: !err, dir, error: err || '' };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
+    }
+  });
+
   // === Export Conversation Markdown ===
   ipcMain.handle('shaoou:wb-export-md', (_e, payload) => {
     try {
       const content = String((payload && payload.content) || '').trim();
       if (!content) return { ok: false, error: '当前页面没有可导出的对话内容' };
-      const st = loadState();
+      const st = loadWorkbenchState(getThemeRoot);
       const saveDir = path.join(st.workspaceDir || DEFAULT_WORKSPACE, '对话导出');
       fs.mkdirSync(saveDir, { recursive: true });
       const ts = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
@@ -782,4 +957,276 @@ function readRealConversationContext(opts = {}) {
   return Object.assign({ ok: true, source: 'transcript', convId }, parsed);
 }
 
-module.exports = { registerWorkbenchIpc, readRealConversationContext, parseTranscriptTail };
+// === Automatic Conversation Memory Digest Engine (Zero-Token, Read-Only) ===
+function findTitleByUuidInSummariesDb(antigravityDir, convId) {
+  const dbPath = path.join(antigravityDir, 'conversation_summaries.db');
+  const needle = Buffer.from(String(convId || '').toLowerCase(), 'ascii');
+  if (needle.length !== 36) return '';
+  const isValidTitle = (t) => !!t && t.length >= 3 && !/file:\/|https?:\/\/|%3a\/|\/users\/|desktop\/|^0001-|\[\[/i.test(t) && !UUID_RE.test(t);
+  for (const p of [`${dbPath}-wal`, dbPath]) {
+    const buf = readFileCached(p, 5000);
+    if (!buf || buf.length < 48) continue;
+    let pos = 0;
+    while ((pos = buf.indexOf(needle, pos)) >= 0) {
+      const slice = buf.subarray(pos + 36, pos + 320).toString('utf8');
+      // Pattern 1: main table row `<UUID><Title><Title>[\x00-\x1f]{0,8}202X-MM-DD HH:MM:SS`
+      const m1 = slice.match(/^([^\x00-\x1f]{2,180}?)[\x00-\x1f\uFFFD]{0,8}202\d-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}/);
+      if (m1 && m1[1]) {
+        let t = m1[1].trim();
+        // Title + search_title are often stored back-to-back (exact double or prefix-double)
+        const dbl = t.match(/^(.{4,90}?)\1/);
+        if (dbl && dbl[1]) t = dbl[1].trim();
+        if (isValidTitle(t)) return t;
+      }
+      // Pattern 2: search index row `<UUID>[varints]<Title>%E5%B7%A5...`
+      const m2 = slice.match(/^[\x00-\x7f]{1,28}?([A-Za-z0-9\u4e00-\u9fff][^\x00-\x1f\[\]:]{3,80}?)(?:%[0-9A-F]{2}|工作区)/);
+      if (m2 && m2[1]) {
+        const t = m2[1].replace(/^[^A-Za-z0-9\u4e00-\u9fff]+/, '').trim();
+        if (isValidTitle(t)) return t;
+      }
+      pos += 36;
+    }
+  }
+  return '';
+}
+
+function cleanUserMessageText(raw) {
+  let s = String(raw || '');
+  const reqM = s.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
+  if (reqM && reqM[1]) s = reqM[1];
+  s = s
+    .replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi, ' ')
+    .replace(/<CONTEXT_SUMMARY>[\s\S]*?<\/CONTEXT_SUMMARY>/gi, ' ')
+    .replace(/@\[[^\]]+\]/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[A-Za-z]:\\[^\s"'`]+/g, (m) => path.basename(m))
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s;
+}
+
+function cleanAssistantSnippet(raw) {
+  return String(raw || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[#>*`*_~]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractCheckpointSummary(rawContent) {
+  const txt = String(rawContent || '');
+  if (!txt) return '';
+  const overview = txt.match(/###\s*(?:1\.\s*)?Task Overview([\s\S]*?)(?:\n###\s+|$)/i);
+  const progress = txt.match(/###\s*(?:2\.\s*)?Progress([\s\S]*?)(?:\n###\s+|$)/i);
+  const picks = [];
+  for (const sec of [overview && overview[1], progress && progress[1]]) {
+    if (!sec) continue;
+    for (const line of sec.split(/\r?\n/)) {
+      const clean = cleanAssistantSnippet(line.replace(/^\s*[-*\d.)]+\s*/, ''));
+      if (clean.length >= 10 && !/^all requested|^the user just/i.test(clean)) {
+        picks.push(clean.slice(0, 110));
+        if (picks.length >= 2) break;
+      }
+    }
+  }
+  return picks.join('；').slice(0, 180);
+}
+
+function summarizeTranscriptFile(transcriptPath, titleFallback) {
+  if (!transcriptPath || !fs.existsSync(transcriptPath)) return null;
+  let stat;
+  try { stat = fs.statSync(transcriptPath); } catch { return null; }
+  if (!stat.size || stat.size < 180) return null;
+
+  // Read head (up to 96KB) and tail (up to 192KB) so even multi-MB transcripts parse in <5ms!
+  const fd = fs.openSync(transcriptPath, 'r');
+  let headText = '';
+  let tailText = '';
+  try {
+    if (stat.size <= 262144) {
+      const buf = Buffer.alloc(stat.size);
+      fs.readSync(fd, buf, 0, stat.size, 0);
+      headText = buf.toString('utf8');
+    } else {
+      const hBuf = Buffer.alloc(98304);
+      fs.readSync(fd, hBuf, 0, hBuf.length, 0);
+      headText = hBuf.toString('utf8');
+      const tLen = 196608;
+      const tBuf = Buffer.alloc(tLen);
+      fs.readSync(fd, tBuf, 0, tLen, stat.size - tLen);
+      tailText = tBuf.toString('utf8');
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+
+  const userMsgs = [];
+  let lastCheckpoint = '';
+  let lastReply = '';
+  let lastAt = '';
+
+  const parseChunk = (txt, dropFirstLine) => {
+    if (!txt) return;
+    const lines = txt.split('\n');
+    if (dropFirstLine) lines.shift();
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed[0] !== '{') continue;
+      let obj;
+      try { obj = JSON.parse(trimmed); } catch { continue; }
+      if (obj.created_at) lastAt = obj.created_at;
+      if (obj.type === 'USER_INPUT' && obj.content) {
+        const clean = cleanUserMessageText(obj.content);
+        if (clean && clean !== '/compact' && clean.length >= 4) {
+          userMsgs.push(clean);
+        }
+      } else if (obj.type === 'CHECKPOINT' && obj.content) {
+        const ck = extractCheckpointSummary(obj.content);
+        if (ck) lastCheckpoint = ck;
+      } else if (obj.type === 'PLANNER_RESPONSE' && obj.content) {
+        const rep = cleanAssistantSnippet(obj.content);
+        if (rep && rep.length >= 12) lastReply = rep;
+      }
+    }
+  };
+
+  parseChunk(headText, false);
+  if (tailText) parseChunk(tailText, true);
+
+  // Skip internal subagent conversations (zero USER_INPUT)
+  if (userMsgs.length === 0) return null;
+
+  const dateStr = (lastAt && /^\d{4}-\d{2}-\d{2}/.test(lastAt))
+    ? lastAt.slice(0, 10)
+    : localDateKey(new Date(stat.mtimeMs));
+
+  const title = (titleFallback && !GENERIC_TITLES.has(titleFallback.toLowerCase()))
+    ? titleFallback.slice(0, 36)
+    : userMsgs[0].slice(0, 28);
+
+  let body = '';
+  if (lastCheckpoint) {
+    body = lastCheckpoint;
+  } else {
+    const firstAsk = userMsgs[0].slice(0, 72);
+    const latestAsk = userMsgs.length > 1 ? userMsgs[userMsgs.length - 1].slice(0, 64) : '';
+    const outcome = lastReply ? lastReply.slice(0, 88) : '';
+    const parts = [`需求：${firstAsk}`];
+    if (latestAsk && latestAsk !== firstAsk) parts.push(`后续：${latestAsk}`);
+    if (outcome) parts.push(`结论：${outcome}`);
+    body = parts.join('；');
+  }
+
+  const text = `[${dateStr}]「${title}」${body}`.slice(0, 240);
+  return {
+    title,
+    date: dateStr,
+    turnCount: userMsgs.length,
+    mtimeMs: Math.round(stat.mtimeMs),
+    text,
+  };
+}
+
+function digestRecentConversations(opts = {}) {
+  const antigravityDir = opts.antigravityDir || ANTIGRAVITY_HOME;
+  const days = Math.max(1, Math.min(90, Number(opts.days) || 14));
+  const maxSessions = Math.max(5, Math.min(40, Number(opts.maxSessions) || 20));
+  const force = !!opts.force;
+  const cutoffMs = Date.now() - days * 86400000;
+
+  const existing = Array.isArray(opts.existingMemories) ? opts.existingMemories.map((m) => Object.assign({}, m)) : [];
+  const brainDir = path.join(antigravityDir, 'brain');
+  if (!fs.existsSync(brainDir)) {
+    return { memories: existing, added: 0, updated: 0, totalScanned: 0 };
+  }
+
+  const candidates = [];
+  try {
+    for (const d of fs.readdirSync(brainDir)) {
+      if (!UUID_RE.test(d)) continue;
+      const tp = path.join(brainDir, d, '.system_generated', 'logs', 'transcript.jsonl');
+      try {
+        const st = fs.statSync(tp);
+        if (st.size >= 180 && st.mtimeMs >= cutoffMs) {
+          candidates.push({ id: d.toLowerCase(), tp, mtimeMs: Math.round(st.mtimeMs) });
+        }
+      } catch {}
+    }
+  } catch {}
+
+  candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const toScan = candidates.slice(0, maxSessions + 12);
+
+  let added = 0;
+  let updated = 0;
+  let totalScanned = 0;
+
+  for (const c of toScan) {
+    const existingIdx = existing.findIndex((m) => m.sourceConvId === c.id);
+    if (existingIdx >= 0 && !force) {
+      const prev = existing[existingIdx];
+      // Skip if user manually pinned/edited or conversation hasn't changed since last digest
+      if (prev.sourceMtimeMs && prev.sourceMtimeMs >= c.mtimeMs) continue;
+    }
+    const dbTitle = findTitleByUuidInSummariesDb(antigravityDir, c.id);
+    const summary = summarizeTranscriptFile(c.tp, dbTitle);
+    if (!summary) continue;
+    totalScanned++;
+
+    if (existingIdx >= 0) {
+      const prev = existing[existingIdx];
+      // Never overwrite text of a user-pinned item; only update unpinned auto-digests
+      if (!prev.pinned) {
+        existing[existingIdx] = Object.assign({}, prev, {
+          text: summary.text,
+          tag: prev.tag || '会话摘要',
+          autoDigest: true,
+          sourceConvId: c.id,
+          sourceMtimeMs: summary.mtimeMs,
+          date: summary.date,
+          updatedAt: new Date().toISOString(),
+        });
+        updated++;
+      }
+    } else {
+      existing.unshift({
+        id: 'm_dig_' + c.id.slice(0, 8),
+        text: summary.text,
+        tag: '会话摘要',
+        pinned: false,
+        autoDigest: true,
+        sourceConvId: c.id,
+        sourceMtimeMs: summary.mtimeMs,
+        date: summary.date,
+        createdAt: new Date().toISOString(),
+      });
+      added++;
+    }
+  }
+
+  // Keep ALL manual / pinned memories untouched; cap unpinned auto-digests to maxSessions most recent
+  const manualOrPinned = existing.filter((m) => !m.autoDigest || m.pinned);
+  const unpinnedDigests = existing
+    .filter((m) => m.autoDigest && !m.pinned)
+    .sort((a, b) => (Number(b.sourceMtimeMs) || 0) - (Number(a.sourceMtimeMs) || 0))
+    .slice(0, maxSessions);
+
+  return {
+    memories: [...manualOrPinned, ...unpinnedDigests],
+    added,
+    updated,
+    totalScanned,
+  };
+}
+
+module.exports = {
+  registerWorkbenchIpc,
+  readRealConversationContext,
+  parseTranscriptTail,
+  digestRecentConversations,
+  getPermanentMemoryDir,
+  loadWorkbenchState,
+  saveWorkbenchState,
+  parseMemoriesFromRulesMd,
+};

@@ -50,12 +50,18 @@
     ];
 
     let wbState = {
+      storageDir: '',
       workspaceDir: '',
       recentWorkspaces: [],
       activePersona: 'default',
       personas: [],
       memoryEnabled: true,
       memories: [],
+      autoDigestEnabled: true,
+      autoDigestMode: 'daily',
+      autoDigestLastRun: '',
+      autoDigestLastDate: '',
+      autoDigestDays: 14,
       rules: [],
       tasks: [],
       snippets: [],
@@ -93,8 +99,60 @@
     let hanaSkillQuery = '';
     let hanaSkillPreview = null; // { id, path, content }
 
-    let memFilter = '';
+    let memFilter = 'all';
     let memTagPick = '偏好';
+    let memDigestBusy = false;
+    let lastAutoDigestAttemptAt = 0;
+    let lastAutoDigestConvSig = '';
+
+    function getLocalTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    async function runMemoryDigest(opts = {}) {
+      if (memDigestBusy) return null;
+      memDigestBusy = true;
+      if (drawerOpen && activeTab === 'brain') renderTabContent();
+      try {
+        const res = await ipc.invoke('shaoou:wb-memory-digest', opts);
+        if (res && res.state) wbState = Object.assign({}, wbState, res.state);
+        if (res && res.ok && !res.skipped) {
+          if (opts.force) {
+            if (res.added > 0 || res.updated > 0) {
+              wbToast(`🌙 已汇总近期会话：新增 ${res.added} 条、更新 ${res.updated} 条（已同步原生 Rules）`);
+            } else {
+              wbToast(`🌙 已扫描 ${res.totalScanned || 0} 段会话，记忆库已是最新`);
+            }
+          } else if (res.added > 0) {
+            wbToast(`🌙 每日会话记忆已自动更新（+${res.added} 条会话摘要）`);
+          }
+        }
+        return res;
+      } catch {
+        return null;
+      } finally {
+        memDigestBusy = false;
+        updateHud();
+        syncLeftSidebarNav();
+        syncComposerMicroBar();
+        if (drawerOpen && activeTab === 'brain') renderTabContent();
+      }
+    }
+
+    function maybeTriggerAutoDigest(reason) {
+      if (!wbState.autoDigestEnabled || wbState.autoDigestMode === 'manual') return;
+      const now = Date.now();
+      const today = getLocalTodayKey();
+      if (wbState.autoDigestMode === 'daily') {
+        if (wbState.autoDigestLastDate === today) return;
+        if (now - lastAutoDigestAttemptAt < 60000) return;
+      } else if (wbState.autoDigestMode === 'new_session') {
+        if (now - lastAutoDigestAttemptAt < 5 * 60 * 1000) return;
+      }
+      lastAutoDigestAttemptAt = now;
+      void runMemoryDigest({ force: false, reason });
+    }
 
     let gitInfo = { isRepo: false, repoRoot: '', branch: '', files: [], worktrees: [] };
     let gitDiffFile = '';
@@ -2433,7 +2491,29 @@
 
       if (activeTab === 'brain') {
         const curP = getPersonaObj();
-        const sortedMems = [...(wbState.memories || [])].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+        const allMems = Array.isArray(wbState.memories) ? wbState.memories : [];
+        const filterDefs = [
+          { id: 'all', label: `全部 (${allMems.length})` },
+          { id: '偏好', label: `#偏好 (${allMems.filter((m) => (m.tag || '偏好') === '偏好').length})` },
+          { id: '项目', label: `#项目 (${allMems.filter((m) => m.tag === '项目').length})` },
+          { id: '避坑', label: `#避坑 (${allMems.filter((m) => m.tag === '避坑').length})` },
+          { id: '会话摘要', label: `#会话摘要 (${allMems.filter((m) => m.tag === '会话摘要' || m.autoDigest).length})` },
+          { id: '小花导入', label: `#小花 (${allMems.filter((m) => m.tag === '小花导入').length})` },
+        ];
+        const filteredMems = allMems.filter((m) => {
+          if (!memFilter || memFilter === 'all') return true;
+          if (memFilter === '会话摘要') return m.tag === '会话摘要' || !!m.autoDigest;
+          return (m.tag || '偏好') === memFilter;
+        });
+        const sortedMems = [...filteredMems].sort((a, b) => {
+          const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+          if (pinDiff) return pinDiff;
+          return String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''));
+        });
+        const lastRunLabel = wbState.autoDigestLastRun
+          ? `上次自动汇总：${String(wbState.autoDigestLastRun).replace('T', ' ').slice(0, 16)}`
+          : '尚未自动汇总，点击下方即可立即扫描近期会话';
+        const modeVal = wbState.autoDigestMode || 'daily';
         body.innerHTML = `
           <div class="wb-sec-t">角色卡 / 模式（切换实时写入原生 Rules）</div>
           <div class="wb-pgrid">
@@ -2446,27 +2526,54 @@
           </div>
           ${curP.desc ? `<div class="wb-note"><span>${esc(curP.desc)}</span>${curP.prompt ? '<button class="wb-mini pri" id="bApplyPersonaNow">立即生效</button>' : ''}</div>` : ''}
 
+          <div class="wb-note" style="margin-top:8px;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:11px;line-height:1.4;">🛡️ 永久记忆库：<code>~/.gemini/antigravity/shaoou-memory</code><br/>更新主题或反重力永不丢失，已自动同步原生 Rules</span>
+            <button class="wb-mini" id="bOpenMemDir" title="在资源管理器打开永久记忆库目录">📂 目录</button>
+          </div>
+
           <div class="wb-subrow" style="margin-top:10px;">
             <span class="wb-sec-t" style="margin:0;">双层长期记忆（📌 置顶优先）</span>
             <label class="wb-chk"><input type="checkbox" id="cMemOn" ${wbState.memoryEnabled ? 'checked' : ''}/>记忆开</label>
           </div>
-          <div class="wb-chips" style="margin-bottom:6px;">
-            ${['偏好', '项目', '避坑', '小花导入'].map((tg) => `<button class="wb-chip${memTagPick === tg ? ' on' : ''}" data-mtag="${tg}">#${tg}</button>`).join('')}
+
+          <div class="wb-note" style="margin:6px 0;flex-direction:column;align-items:stretch;gap:6px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <label class="wb-chk" style="font-size:11.5px;"><input type="checkbox" id="cAutoDigest" ${wbState.autoDigestEnabled ? 'checked' : ''}/>定时自动总结各段会话存入记忆</label>
+              <span style="font-size:10.5px;opacity:.72;">零 Token 本地解析</span>
+            </div>
+            <div class="wb-chips" style="margin:0;">
+              ${[
+                { id: 'daily', label: '每日首次/新会话' },
+                { id: 'new_session', label: '每次开新会话增量' },
+                { id: 'manual', label: '仅手动汇总' },
+              ].map((md) => `<button class="wb-chip${modeVal === md.id ? ' on' : ''}" data-dmode="${md.id}">${md.label}</button>`).join('')}
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;opacity:.78;">
+              <span>${esc(lastRunLabel)}</span>
+              <button class="wb-mini pri" id="bDigestNow" ${memDigestBusy ? 'disabled' : ''}>${memDigestBusy ? '扫描中…' : '🌙 立即汇总近期会话'}</button>
+            </div>
+          </div>
+
+          <div class="wb-chips" style="margin-bottom:5px;">
+            ${['偏好', '项目', '避坑', '小花导入'].map((tg) => `<button class="wb-chip${memTagPick === tg ? ' on' : ''}" data-mtag="${tg}">+${tg}</button>`).join('')}
           </div>
           <div class="wb-bar">
-            <input class="wb-inp" id="iMemAdd" placeholder="记录一条永久偏好或项目事实..."/>
+            <input class="wb-inp" id="iMemAdd" placeholder="记录一条永久偏好或项目事实（写入 #${esc(memTagPick)}）..."/>
             <button class="wb-btn pri" id="bMemAdd">+ 记住</button>
+          </div>
+          <div class="wb-chips" style="margin:5px 0 6px;">
+            ${filterDefs.map((fd) => `<button class="wb-chip${(memFilter || 'all') === fd.id ? ' on' : ''}" data-mfilter="${esc(fd.id)}">${esc(fd.label)}</button>`).join('')}
           </div>
           <div class="wb-list tiny">
             ${sortedMems.map((m) => `
               <div class="wb-row">
-                <span class="wb-row-main" title="${esc(m.text)}">${m.pinned ? '📌 ' : '◇ '}${m.tag ? `<code class="g-code">${esc(m.tag)}</code>` : ''}${esc(m.text)}</span>
+                <span class="wb-row-main" title="${esc(m.text)}">${m.pinned ? '📌 ' : (m.autoDigest ? '🌙 ' : '◇ ')}${m.tag ? `<code class="g-code">${esc(m.tag)}</code>` : ''}${esc(m.text)}</span>
                 <span class="wb-row-acts">
-                  <button class="wb-mini${m.pinned ? ' on' : ''}" data-mpin="${esc(m.id)}" title="置顶/取消置顶">顶</button>
+                  <button class="wb-mini${m.pinned ? ' on' : ''}" data-mpin="${esc(m.id)}" title="置顶/取消置顶（置顶后永不被自动覆盖）">顶</button>
                   <button class="wb-mini" data-mdel="${esc(m.id)}">删</button>
                 </span>
               </div>
-            `).join('') || '<div class="wb-empty">暂无记忆条目</div>'}
+            `).join('') || '<div class="wb-empty">当前分类暂无记忆条目</div>'}
           </div>
           <button class="wb-btn full" id="bExtractMem">✦ 让 AI 提炼本轮对话核心记忆</button>
 
@@ -2496,9 +2603,28 @@
         if (ap) ap.onclick = () => {
           if (curP.prompt && injectToComposer(`[当前模式：${curP.name}] ${curP.prompt}\n请确认并按此模式继续。`, true) && !wbState.dockPinned) closeDrawer();
         };
+        const openDirBtn = shadow.getElementById('bOpenMemDir');
+        if (openDirBtn) openDirBtn.onclick = () => { void ipc.invoke('shaoou:wb-memory-open-dir'); };
         shadow.getElementById('cMemOn').onchange = (e) => void saveState({ memoryEnabled: !!e.target.checked });
+        const autoDigChk = shadow.getElementById('cAutoDigest');
+        if (autoDigChk) autoDigChk.onchange = (e) => {
+          const on = !!e.target.checked;
+          void saveState({ autoDigestEnabled: on });
+          wbToast(on ? '已开启定时自动会话摘要记忆' : '已暂停自动会话摘要');
+        };
+        shadow.querySelectorAll('[data-dmode]').forEach((b) => {
+          b.onclick = () => {
+            const mode = b.getAttribute('data-dmode');
+            void saveState({ autoDigestMode: mode, autoDigestEnabled: mode !== 'manual' ? true : wbState.autoDigestEnabled });
+          };
+        });
+        const digNowBtn = shadow.getElementById('bDigestNow');
+        if (digNowBtn) digNowBtn.onclick = () => { void runMemoryDigest({ force: true, days: 14 }); };
         shadow.querySelectorAll('[data-mtag]').forEach((b) => {
           b.onclick = () => { memTagPick = b.getAttribute('data-mtag'); renderTabContent(); };
+        });
+        shadow.querySelectorAll('[data-mfilter]').forEach((b) => {
+          b.onclick = () => { memFilter = b.getAttribute('data-mfilter') || 'all'; renderTabContent(); };
         });
         shadow.getElementById('bMemAdd').onclick = () => {
           const inp = shadow.getElementById('iMemAdd');
@@ -2506,7 +2632,7 @@
           if (!txt) return;
           const next = [{ id: 'm_' + Date.now(), text: txt, tag: memTagPick, pinned: false, createdAt: new Date().toISOString() }, ...(wbState.memories || [])];
           void saveState({ memories: next });
-          wbToast('已写入长期记忆并同步原生 Rules');
+          wbToast('已写入永久记忆库并同步原生 Rules');
         };
         shadow.querySelectorAll('[data-mpin]').forEach((b) => {
           b.onclick = () => {
@@ -3805,6 +3931,7 @@
       syncChatMinimap();
       void loadGit();
       void loadHanaData();
+      setTimeout(() => { maybeTriggerAutoDigest('boot'); }, 2800);
 
       // Sync DND preference from main config + listen for Windows system notification clicks
       try {
@@ -3872,6 +3999,15 @@
         syncChatMinimap();
         if (!document.getElementById('shaoou-wb-sidebar-nav')) syncLeftSidebarNav();
         if (document.querySelector('.surface-composer-card') && !document.querySelector('.so-tb-inline')) syncComposerMicroBar();
+        // Trigger daily / new-session auto-digest when opening a brand new chat or crossing midnight
+        const convSig = `${location.pathname || ''}|${getCurrentConvTitle()}`;
+        const isFreshBlank = !document.querySelector('.prose, [class*="markdown"], [data-testid*="message"]');
+        if (convSig !== lastAutoDigestConvSig) {
+          lastAutoDigestConvSig = convSig;
+          if (isFreshBlank) maybeTriggerAutoDigest('new_session');
+        } else if (wbState.autoDigestEnabled && wbState.autoDigestMode === 'daily' && wbState.autoDigestLastDate !== getLocalTodayKey()) {
+          maybeTriggerAutoDigest('midnight');
+        }
       }, 1500);
 
       let mmScrollT = null;
