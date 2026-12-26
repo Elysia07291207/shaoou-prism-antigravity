@@ -1,13 +1,13 @@
-# ✦ ShaoOu Prism · 少偶霜月奇械 (v9.8 Flagship)
+# ✦ ShaoOu Prism · 少偶霜月奇械 (v9.9 Flagship)
 
-> **Character-Native Optical UI, Real-Artist Animated Muse Island, Official-Art Dual-Harbinger Floating Code Spotlight, Update-Proof 4-State AI Memory Vault, Web Audio Acoustic FX, Dual-Layer Windows Notification Center & Self-Healing Workbench Suite for Google Antigravity Desktop.**
+> **Character-Native Optical UI, Real-Artist Animated Muse Island with Live Workflow Timeline, Content-Aware Dual-Harbinger Code Spotlight, Update-Proof 4-State AI Memory Vault, Web Audio Acoustic FX, Dual-Layer Windows Notification Center & Self-Healing Workbench Suite for Google Antigravity Desktop.**
 >
 > 专为 **Google Antigravity 桌面端（Windows `v2.43.x+`）** 打造的「原神 · 少女哥伦比娅 × 木偶桑多涅」角色原生级光学美化与全能工作台套件（开放 `theme-pack.json` 皮肤包协议）。
 
-![Version](https://img.shields.io/badge/version-9.8.1-ff8ec7)
+![Version](https://img.shields.io/badge/version-9.9.0-ff8ec7)
 ![Antigravity](https://img.shields.io/badge/Antigravity-v2.43.x+-8fd9f7)
 ![License](https://img.shields.io/badge/license-MIT-dfc289)
-![Tests](https://img.shields.io/badge/tests-13%2F13%20passing-4ade80)
+![Tests](https://img.shields.io/badge/tests-14%2F14%20passing-4ade80)
 
 <p align="center">
   <img src="docs/demo-preview.webp" alt="ShaoOu Prism v9.6 Live Motion Showcase" width="880" />
@@ -24,7 +24,7 @@
 | 维度 | 普通桌面主题插件 | **ShaoOu Prism v9.6 旗舰版** |
 | :--- | :--- | :--- |
 | **原神大活动风开屏** | 单调默认灰标 | **原神大活动级「霜月奇械 · 少偶」实画 2.5D 开屏**：彻底去除默认图标，100% 现成画师 2K 原画 + 米哈游官方哥伦比娅/桑多涅立绘破框浮现、枫丹鎏金星盘圆环、60fps 飘落霜瓣与竖琴八音盒；支持 `ESC` 秒跳与调音台一键试播 |
-| **顶部灵动岛** | 静态时钟 / 简单代码图形 | **4 态真画师动画圆框（Muse 风格）** + **后台多会话实况雷达**（自动监测其他会话工作中/已完成，悬停一键跳转）+ 3D 视差 & 点击摸头冒爱心 |
+| **顶部灵动岛 & 实时工作流时间轴** | 静态时钟 / 单行状态被新动作顶掉，不知 AI 在干啥 | **4 态真画师动画圆框（Muse 风格）** + **灵动岛下拉「本轮实时工作实况」**（只读解析本轮进度条、`update_steps` 步骤清单与**绝不顶掉历史**的累计动作时间轴及精确耗时；干活自动展开、干完自动收折、支持 `📌 常驻` 与随时点击复盘）+ 后台多会话实况雷达 |
 | **模型与思考切换** | 切换一次关一次菜单，频闪 | **零闪烁「星盘双轮盘」**：上轮暂存模型零闪烁 + `✓ 应用`，下轮原子提交 `(模型+推理档位)`，切至 **极高 (ULTRA)** 触发整张菜单鎏金星辉超频变身 |
 | **壁纸画质与色彩** | 静态低清图，全局死黑糊化 | **原生 2K/4K 严格纯度原画每日自动轮换** + **动态环境取色联动（Dynamic Ambient Chroma）** + 一键收藏至本地 / **Steam Wallpaper Engine** |
 | **输入框与导览** | 原生单调框 | **流光棱镜胶囊输入框** + **活体双人 Q 版桌宠 & 智能 ABC 快捷回复卡** + **锚定式 3D 霜月炼金上下文试管（含 KV Cache 5 分钟保鲜倒计时）** + **右侧交互式对话导览滑轨（Minimap）** |

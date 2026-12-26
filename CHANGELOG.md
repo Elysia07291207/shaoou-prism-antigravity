@@ -1,5 +1,12 @@
 # Changelog
 
+## v9.9.0 (2026-12-26) — Dynamic Island Live Workflow Timeline (Plan A) & Smart Content-Aware Code Spotlight
+- **Dynamic Island Dropdown · Live Workflow Timeline (`patch/fatuiWorkbenchMain.js` + `patch/fatuiWorkbench.js`)**: Solves Antigravity's single-line status overwrite problem! Adds read-only `<2ms` turn-trace IPC (`shaoou:wb-live-trace`) reading the current conversation's live `transcript.jsonl` from the latest `USER_INPUT`, automatically expanding below the Dynamic Island while AI works with:
+  - Live progress bar & `update_steps` checklist badges (`✓` / `◉` / `○`) + current phase focus;
+  - Cumulative, non-overwriting chronological action timeline showing every real tool call (files read/edited, searches, commands, subagents), wall-clock time, status dot, and live-ticking per-step duration;
+  - Smooth auto-collapse 4.8s after completion (paused on hover), `📌 常驻` pin toggle, and 1-click re-open anytime from the Dynamic Island (`✦ 少偶 · 上轮 N 步 · Xs`).
+- **Deep Content-Aware Code Spotlight (`patch/fatuiPreload.js`)**: Fixed `✦ 少偶解说` showing stale/repetitive boilerplate text — now re-reads the live complete code block DOM on click, auto-infers 10+ block archetypes (`UI草图`, `CLI`, `JSON`, `CSS`, `HTML`, `PYTHON`, `JS/TS`, `DIFF`, `SQL`, `MARKDOWN`), extracts real symbols/commands/keys/diagram labels from that specific block, and pairs archetype-matched + content-hashed Columbina & Sandrone canon commentary lines.
+
 ## v9.8.1 (2026-12-26) — Hardening Review Polish for Memory Lifecycle Engine
 - **Windows PowerShell Quote-Safe CLI (`--stdin` + Atomic Writes)**: Upgraded `memory-lifecycle.js apply-ai` to support `--stdin` piping with UTF-8 BOM stripping and atomic `tmp` + `renameSync` writes, eliminating PowerShell quote-stripping issues on Chinese JSON payloads.
 - **Deleted Session Tombstones (`dismissedConvIds`)**: Deleting an auto-digested session memory now records a tombstone so future scans never resurrect explicitly deleted conversations.

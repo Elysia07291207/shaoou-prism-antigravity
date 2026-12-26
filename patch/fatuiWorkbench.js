@@ -1227,6 +1227,116 @@
           transform-origin: left center;
           animation: wbBannerBar 6.5s linear forwards;
         }
+
+        /* Plan A: Dynamic Island Live Workflow Timeline Dropdown (#wbTracePop) */
+        .wb-hud-wrap.trace-open .wb-muse-pop { display: none !important; }
+        .wb-trace-btn {
+          border: none; background: transparent; color: ${muted}; cursor: pointer;
+          width: 22px; height: 22px; border-radius: 50%; display: inline-flex;
+          align-items: center; justify-content: center; font-size: 11px;
+          transition: transform 180ms ease, color 140ms ease, background 140ms ease;
+          flex-shrink: 0;
+        }
+        .wb-trace-btn:hover { color: ${gold}; background: rgba(255,255,255,${dark ? '0.09' : '0.45'}); }
+        .wb-hud-wrap.trace-open .wb-trace-btn { transform: rotate(180deg); color: ${rose}; }
+        .wb-trace-pop {
+          position: absolute; top: calc(100% + 10px); left: 50%;
+          transform: translateX(-50%) translateY(-8px) scale(0.97);
+          width: min(510px, 92vw); max-height: min(410px, 64vh);
+          display: flex; flex-direction: column; overflow: hidden;
+          border-radius: 18px; border: 1.5px solid ${dark ? 'rgba(226,196,138,0.42)' : 'rgba(176,136,74,0.42)'};
+          background: ${dark ? 'rgba(13, 18, 36, 0.94)' : 'rgba(252, 249, 244, 0.96)'};
+          color: ${fg}; backdrop-filter: blur(26px) saturate(140%);
+          box-shadow: 0 20px 52px rgba(0,0,0,${dark ? '0.62' : '0.22'}), 0 0 28px rgba(143,217,247,0.16);
+          opacity: 0; pointer-events: none; visibility: hidden;
+          transition: opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1.24, 0.36, 1), visibility 200ms ease;
+          z-index: 60;
+        }
+        .wb-trace-pop.open {
+          opacity: 1; pointer-events: auto; visibility: visible;
+          transform: translateX(-50%) translateY(0) scale(1);
+        }
+        .wb-tr-head {
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
+          padding: 10px 13px 8px; border-bottom: 1px solid ${rim};
+        }
+        .wb-tr-title {
+          display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700;
+          color: ${gold}; min-width: 0; overflow: hidden;
+        }
+        .wb-tr-stat {
+          font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+          background: rgba(143,217,247,${dark ? '0.16' : '0.24'}); color: ${dark ? '#B8ECFF' : '#0E5B7D'};
+          white-space: nowrap;
+        }
+        .wb-tr-stat.run {
+          background: rgba(238,130,171,${dark ? '0.22' : '0.22'}); color: ${dark ? '#FFD5E6' : '#8A1C46'};
+        }
+        .wb-tr-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .wb-tr-prog-wrap { padding: 8px 13px 6px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid ${rim}; }
+        .wb-tr-bar {
+          position: relative; height: 5px; border-radius: 999px; overflow: hidden;
+          background: rgba(255,255,255,${dark ? '0.09' : '0.16'});
+        }
+        .wb-tr-fill {
+          height: 100%; border-radius: 999px;
+          background: linear-gradient(90deg, ${ice}, ${rose}, ${gold});
+          transition: width 260ms ease;
+        }
+        .wb-tr-focus {
+          font-size: 11px; color: ${muted}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .wb-tr-steps {
+          display: flex; flex-wrap: wrap; gap: 5px;
+        }
+        .wb-tr-step {
+          font-size: 10.5px; padding: 2px 7px; border-radius: 7px;
+          border: 1px solid ${rim}; background: rgba(255,255,255,${dark ? '0.04' : '0.5'});
+          color: ${muted}; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .wb-tr-step.done {
+          border-color: rgba(74,222,128,0.42); color: ${dark ? '#9CF4BD' : '#166534'};
+          background: rgba(74,222,128,0.10);
+        }
+        .wb-tr-step.in_progress {
+          border-color: ${rose}; color: ${dark ? '#FFD8E8' : '#8A1C46'};
+          background: rgba(238,130,171,0.16); font-weight: 600;
+        }
+        .wb-tr-list {
+          flex: 1; overflow-y: auto; padding: 8px 11px 10px;
+          display: flex; flex-direction: column; gap: 5px; max-height: 238px;
+        }
+        .wb-tr-row {
+          display: grid; grid-template-columns: 16px 52px 46px 1fr; align-items: center; gap: 6px;
+          padding: 5px 8px; border-radius: 9px; font-size: 11.5px; line-height: 1.38;
+          background: rgba(255,255,255,${dark ? '0.038' : '0.55'});
+          border: 1px solid rgba(255,255,255,${dark ? '0.05' : '0.18'});
+        }
+        .wb-tr-row.running {
+          border-color: rgba(238,130,171,0.52);
+          background: rgba(238,130,171,${dark ? '0.12' : '0.14'});
+        }
+        .wb-tr-row.warn {
+          border-color: rgba(251,191,36,0.52);
+        }
+        .wb-tr-dot { font-size: 11px; text-align: center; font-weight: 700; }
+        .wb-tr-dot.done { color: #4ADE80; }
+        .wb-tr-dot.running { color: ${rose}; animation: wbPulseDot 1.1s ease-in-out infinite; }
+        .wb-tr-dot.warn { color: #FBBF24; }
+        @keyframes wbPulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.84); } }
+        .wb-tr-time { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: ${muted}; }
+        .wb-tr-dur {
+          font-family: ui-monospace, Consolas, monospace; font-size: 10.5px;
+          color: ${dark ? '#9EDCF8' : '#0E5B7D'}; text-align: right;
+        }
+        .wb-tr-row.running .wb-tr-dur { color: ${rose}; font-weight: 700; }
+        .wb-tr-desc {
+          min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: ${fg};
+        }
+        .wb-tr-desc b { font-weight: 600; color: ${gold}; margin-right: 4px; }
+        .wb-tr-empty {
+          padding: 18px 10px; text-align: center; color: ${muted}; font-size: 11.5px;
+        }
       `;
     }
 
@@ -1247,6 +1357,7 @@
               </div>
               <div class="wb-muse-sub" id="wbMuseSub" style="display:none;"></div>
             </div>
+            <button type="button" class="wb-trace-btn" id="hTrace" title="展开/收起本轮实时工作时间轴">▾</button>
             <button type="button" class="wb-notif-btn" id="hNotif" title="霜月星讯 · 通知中心 (点击查看历史与免打扰)">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
               <span class="wb-notif-badge" id="hNotifBadge">0</span>
@@ -1254,6 +1365,26 @@
             <button type="button" class="wb-muse-cmd" id="hCmd" title="超级命令盘 (Ctrl+Shift+K)">⌘K</button>
           </div>
           <div class="wb-muse-pop" id="wbMusePop"></div>
+          <div class="wb-trace-pop" id="wbTracePop">
+            <div class="wb-tr-head">
+              <div class="wb-tr-title">
+                <span>✦ 本轮工作实况</span>
+                <span class="wb-tr-stat" id="wbTrStat">待命</span>
+              </div>
+              <div class="wb-tr-acts">
+                <button type="button" class="wb-np-btn" id="bTrPin" title="开启后任务结束也不自动收起">📌 常驻</button>
+                <button type="button" class="wb-np-btn" id="bTrClose" title="收起实况时间轴">收起 ▴</button>
+              </div>
+            </div>
+            <div class="wb-tr-prog-wrap" id="wbTrProgWrap">
+              <div class="wb-tr-bar"><div class="wb-tr-fill" id="wbTrFill" style="width:0%;"></div></div>
+              <div class="wb-tr-focus" id="wbTrFocus">等待本轮任务指令…</div>
+              <div class="wb-tr-steps" id="wbTrSteps"></div>
+            </div>
+            <div class="wb-tr-list" id="wbTrList">
+              <div class="wb-tr-empty">发送消息后，这里将实时累加显示 AI 的每一步操作与耗时，绝不顶掉历史步骤 ♪</div>
+            </div>
+          </div>
         </div>
 
         <div class="wb-notif-panel" id="wbNotifPanel">
@@ -1359,9 +1490,34 @@
           lastOtherConvs[0].el.click();
           wbToast(`✦ 已跳转至「${lastOtherConvs[0].title}」`);
         } else {
-          openCmdPalette();
+          toggleTracePanel();
         }
       };
+      $('hTrace').onclick = (e) => { e.stopPropagation(); toggleTracePanel(); };
+      $('bTrPin').onclick = (e) => {
+        e.stopPropagation();
+        tracePinned = !tracePinned;
+        try { localStorage.setItem(TRACE_PIN_KEY, tracePinned ? '1' : '0'); } catch {}
+        if (tracePinned && traceAutoCloseTimer) { clearTimeout(traceAutoCloseTimer); traceAutoCloseTimer = null; }
+        renderLiveTracePanel();
+        wbToast(tracePinned ? '📌 实时工作时间轴已设为常驻展开' : '已切回任务完成后自动收起');
+      };
+      $('bTrClose').onclick = (e) => {
+        e.stopPropagation();
+        traceDismissedTurnAt = (traceData && traceData.turnStartedAt) || Date.now();
+        setTracePanelOpen(false);
+      };
+      const trPopEl = $('wbTracePop');
+      if (trPopEl) {
+        trPopEl.addEventListener('mouseenter', () => {
+          traceHovering = true;
+          if (traceAutoCloseTimer) { clearTimeout(traceAutoCloseTimer); traceAutoCloseTimer = null; }
+        });
+        trPopEl.addEventListener('mouseleave', () => {
+          traceHovering = false;
+          if (!aiBusyNow && !tracePinned && traceOpen) scheduleTraceAutoClose();
+        });
+      }
       $('hCmd').onclick = (e) => { e.stopPropagation(); openCmdPalette(); };
       $('hNotif').onclick = (e) => { e.stopPropagation(); toggleNotifPanel(); };
       $('bNpDnd').onclick = (e) => { e.stopPropagation(); toggleNotifyDnd(); };
@@ -1828,16 +1984,29 @@
       } else if (aiBusyNow) {
         museMood = 'self_think';
         const secStr = aiThinkStartedAt ? `${((Date.now() - aiThinkStartedAt) / 1000).toFixed(1)}s` : '';
-        titleEl.textContent = '当前会话 · 深度思考中';
+        const actN = (traceData && traceData.totalActions) ? traceData.totalActions : 0;
+        const stepBadge = (traceData && traceData.totalSteps > 0) ? ` ${traceData.doneSteps}/${traceData.totalSteps}步` : (actN > 0 ? ` ${actN}步` : '');
+        titleEl.textContent = (traceData && traceData.focus) ? traceData.focus : '当前会话 · 深度推演中';
         tagEl.style.display = 'inline-flex';
         tagEl.className = 'wb-muse-tag think';
-        tagEl.textContent = secStr ? `推演 ${secStr}` : '推演中';
+        tagEl.textContent = secStr ? `推演 ${secStr}${stepBadge}` : `推演中${stepBadge}`;
         subEl.style.display = 'flex';
-        subEl.innerHTML = `<span class="wb-eq"><span></span><span></span><span></span><span></span></span><span>少偶正在凝思推演…</span>`;
+        const lastAct = traceData && traceData.actions && traceData.actions[traceData.actions.length - 1];
+        const liveLine = lastAct ? `${lastAct.icon} ${lastAct.verb}：${lastAct.label}` : '少偶正在凝思推演 · 点击展开完整步骤轨';
+        subEl.innerHTML = `<span class="wb-eq"><span></span><span></span><span></span><span></span></span><span>${esc(liveLine)}</span>`;
       } else {
         museMood = 'idle';
         hud.classList.add('idle');
-        titleEl.textContent = lastThinkDurSec >= 1 ? `✦ 少偶 · 上轮耗时 ${lastThinkDurSec.toFixed(1)}s` : '✦ 少偶 · 霜月奇械';
+        const actN = (traceData && traceData.totalActions) ? traceData.totalActions : 0;
+        if (lastThinkDurSec >= 1) {
+          titleEl.textContent = actN > 0
+            ? `✦ 少偶 · 上轮 ${actN} 步 · ${lastThinkDurSec.toFixed(1)}s`
+            : `✦ 少偶 · 上轮耗时 ${lastThinkDurSec.toFixed(1)}s`;
+        } else if (actN > 0 && traceData && traceData.turnElapsedSec) {
+          titleEl.textContent = `✦ 少偶 · 上轮 ${actN} 步 · ${traceData.turnElapsedSec}s`;
+        } else {
+          titleEl.textContent = '✦ 少偶 · 霜月奇械';
+        }
         tagEl.style.display = 'none';
         subEl.style.display = 'none';
       }
@@ -1951,6 +2120,152 @@
       }).catch(() => {
         realCtxCache.pending = false;
       });
+    }
+
+    // === Plan A: Dynamic Island Live Workflow Timeline State & Poller ===
+    const TRACE_PIN_KEY = 'shaoou_wb_trace_pin_v1';
+    let traceData = null;
+    let traceOpen = false;
+    let tracePinned = false;
+    try { tracePinned = localStorage.getItem(TRACE_PIN_KEY) === '1'; } catch {}
+    let traceDismissedTurnAt = 0;
+    let traceAutoCloseTimer = null;
+    let traceHovering = false;
+    let traceFetchPending = false;
+    let traceLastFetchAt = 0;
+    let traceLastActionCount = 0;
+
+    function setTracePanelOpen(open) {
+      traceOpen = !!open;
+      if (!shadow) return;
+      const wrap = shadow.getElementById('wbHudWrap');
+      const pop = shadow.getElementById('wbTracePop');
+      if (wrap) wrap.classList.toggle('trace-open', traceOpen);
+      if (pop) pop.classList.toggle('open', traceOpen);
+    }
+
+    function scheduleTraceAutoClose() {
+      if (tracePinned || traceHovering || aiBusyNow) return;
+      if (traceAutoCloseTimer) clearTimeout(traceAutoCloseTimer);
+      traceAutoCloseTimer = setTimeout(() => {
+        traceAutoCloseTimer = null;
+        if (!tracePinned && !traceHovering && !aiBusyNow) setTracePanelOpen(false);
+      }, 4800);
+    }
+
+    function toggleTracePanel(forceState) {
+      const next = typeof forceState === 'boolean' ? forceState : !traceOpen;
+      if (next) {
+        if (traceAutoCloseTimer) { clearTimeout(traceAutoCloseTimer); traceAutoCloseTimer = null; }
+        setTracePanelOpen(true);
+        void fetchLiveTrace(false, true);
+      } else {
+        traceDismissedTurnAt = (traceData && traceData.turnStartedAt) || Date.now();
+        setTracePanelOpen(false);
+      }
+    }
+
+    function renderLiveTracePanel() {
+      if (!shadow) return;
+      const statEl = shadow.getElementById('wbTrStat');
+      const pinEl = shadow.getElementById('bTrPin');
+      const fillEl = shadow.getElementById('wbTrFill');
+      const focusEl = shadow.getElementById('wbTrFocus');
+      const stepsEl = shadow.getElementById('wbTrSteps');
+      const listEl = shadow.getElementById('wbTrList');
+      if (!statEl || !listEl) return;
+
+      if (pinEl) {
+        pinEl.classList.toggle('on', tracePinned);
+        pinEl.textContent = tracePinned ? '📌 已常驻' : '📌 常驻';
+      }
+
+      if (!traceData || !traceData.ok) {
+        statEl.className = 'wb-tr-stat' + (aiBusyNow ? ' run' : '');
+        statEl.textContent = aiBusyNow ? '推演中…' : '待命';
+        if (fillEl) fillEl.style.width = aiBusyNow ? '14%' : '0%';
+        if (focusEl) focusEl.textContent = aiBusyNow ? '正在解析本轮上下文与任务规划…' : '发送消息后将实时展示本轮每一步操作';
+        if (stepsEl) stepsEl.innerHTML = '';
+        listEl.innerHTML = `<div class="wb-tr-empty">${aiBusyNow ? '◉ 少偶正在启动本轮推理，马上列出执行步骤…' : '发送消息后，这里将实时累加显示 AI 的每一步操作与耗时，绝不顶掉历史步骤 ♪'}</div>`;
+        return;
+      }
+
+      const running = aiBusyNow || !!traceData.isRunning;
+      const elapsedStr = `${(traceData.turnElapsedSec || 0).toFixed(1)}s`;
+      statEl.className = 'wb-tr-stat' + (running ? ' run' : '');
+      if (traceData.totalSteps > 0) {
+        statEl.textContent = running
+          ? `进度 ${traceData.doneSteps}/${traceData.totalSteps} 步 · ${elapsedStr}`
+          : `✓ 完成 ${traceData.doneSteps}/${traceData.totalSteps} 步 · ${elapsedStr}`;
+      } else {
+        statEl.textContent = running
+          ? `进行中 · ${traceData.totalActions || 0} 步 · ${elapsedStr}`
+          : `✓ 本轮 ${traceData.totalActions || 0} 步 · ${elapsedStr}`;
+      }
+
+      if (fillEl) fillEl.style.width = `${Math.max(running ? 10 : 0, Math.min(100, traceData.progressPct || 0))}%`;
+      if (focusEl) {
+        const line = traceData.focus
+          ? `当前阶段：${traceData.focus}`
+          : (traceData.lastThinking ? `思考脉络：${traceData.lastThinking}` : (traceData.userAskPreview ? `本轮指令：${traceData.userAskPreview}` : '实时工作流追踪中'));
+        focusEl.textContent = line;
+      }
+      if (stepsEl) {
+        const stList = Array.isArray(traceData.steps) ? traceData.steps : [];
+        stepsEl.innerHTML = stList.map((s) => {
+          const ico = s.status === 'done' ? '✓' : (s.status === 'in_progress' ? '◉' : (s.status === 'failed' ? '✗' : '○'));
+          return `<span class="wb-tr-step ${esc(s.status)}" title="${esc(s.title)}">${ico} ${esc(s.title)}</span>`;
+        }).join('');
+      }
+
+      const acts = Array.isArray(traceData.actions) ? traceData.actions : [];
+      if (!acts.length) {
+        listEl.innerHTML = `<div class="wb-tr-empty">${running ? '◉ 正在思考规划，暂无工具调用…' : '本轮为纯文本直接回复，未调用外部工具 ♪'}</div>`;
+      } else {
+        const nearBottom = (listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight) < 42;
+        listEl.innerHTML = acts.map((a) => {
+          const stCls = a.status === 'running' ? 'running' : (a.status === 'warn' ? 'warn' : 'done');
+          const dot = stCls === 'running' ? '◉' : (stCls === 'warn' ? '!' : '✓');
+          const durTxt = stCls === 'running' ? `${a.durationSec.toFixed(1)}s…` : `${a.durationSec.toFixed(1)}s`;
+          return `
+            <div class="wb-tr-row ${stCls}" title="${esc(`${a.verb}：${a.label}`)}">
+              <span class="wb-tr-dot ${stCls}">${dot}</span>
+              <span class="wb-tr-time">${esc(a.time || '--:--:--')}</span>
+              <span class="wb-tr-dur">${esc(durTxt)}</span>
+              <span class="wb-tr-desc">${esc(a.icon)} <b>${esc(a.verb)}</b>${esc(a.label)}</span>
+            </div>
+          `;
+        }).join('');
+        if (nearBottom || acts.length > traceLastActionCount) {
+          listEl.scrollTop = listEl.scrollHeight;
+        }
+        traceLastActionCount = acts.length;
+      }
+    }
+
+    async function fetchLiveTrace(autoOpenIfBusy, force) {
+      const now = Date.now();
+      if (traceFetchPending) return;
+      if (!force && (now - traceLastFetchAt) < 900) return;
+      traceFetchPending = true;
+      traceLastFetchAt = now;
+      try {
+        const info = detectActiveConvInfo();
+        const res = await ipc.invoke('shaoou:wb-live-trace', info);
+        if (res && res.ok) {
+          traceData = res;
+          if (autoOpenIfBusy && (aiBusyNow || res.isRunning)) {
+            if (traceDismissedTurnAt !== res.turnStartedAt) {
+              if (traceAutoCloseTimer) { clearTimeout(traceAutoCloseTimer); traceAutoCloseTimer = null; }
+              setTracePanelOpen(true);
+            }
+          }
+        }
+      } catch {} finally {
+        traceFetchPending = false;
+        renderLiveTracePanel();
+        updateHud();
+      }
     }
 
     function computeContextMetrics() {
@@ -4108,12 +4423,20 @@
         if (busy !== aiBusyNow) {
           if (busy) {
             aiThinkStartedAt = Date.now();
+            traceDismissedTurnAt = 0;
+            if (traceAutoCloseTimer) { clearTimeout(traceAutoCloseTimer); traceAutoCloseTimer = null; }
           } else if (wasBusy && aiThinkStartedAt) {
             lastThinkDurSec = Math.max(0.1, (Date.now() - aiThinkStartedAt) / 1000);
             aiThinkStartedAt = 0;
           }
           if (busy || aiBusyNow) lastCacheWarmAt = Date.now();
           aiBusyNow = busy;
+          if (busy) {
+            void fetchLiveTrace(true, true);
+          } else if (wasBusy) {
+            setTimeout(() => { void fetchLiveTrace(false, true); }, 250);
+            setTimeout(() => { void fetchLiveTrace(false, true); scheduleTraceAutoClose(); }, 1200);
+          }
           if (busy && unfocused) updateDocTitleBadge('[✦ 推演中]');
           if (wasBusy && !busy) {
             // Auto-refresh permanent vault state right after AI finishes (catches external CLI apply-ai updates live!)
@@ -4144,6 +4467,7 @@
           return;
         }
         lastApprovalKey = '';
+        if (aiBusyNow || traceOpen) void fetchLiveTrace(aiBusyNow, false);
         updateHud();
         syncChatMinimap();
         if (!document.getElementById('shaoou-wb-sidebar-nav')) syncLeftSidebarNav();
@@ -4219,7 +4543,8 @@
           else openTab('files');
         } else if (e.key === 'Escape') {
           const vp = shadow && shadow.getElementById('wbVialPop');
-          if (notifPanelOpen) toggleNotifPanel(false);
+          if (traceOpen && !tracePinned) setTracePanelOpen(false);
+          else if (notifPanelOpen) toggleNotifPanel(false);
           else if (vp && vp.classList.contains('open')) vp.classList.remove('open');
           else if (cmdOpen) closeCmdPalette();
           else if (drawerOpen) closeDrawer();
@@ -4228,6 +4553,11 @@
 
       document.addEventListener('pointerdown', (e) => {
         const path = e.composedPath ? e.composedPath() : [];
+        if (traceOpen && !tracePinned && !aiBusyNow) {
+          const tp = shadow && shadow.getElementById('wbTracePop');
+          const hudWrap = shadow && shadow.getElementById('wbHudWrap');
+          if (tp && !path.includes(tp) && (!hudWrap || !path.includes(hudWrap))) setTracePanelOpen(false);
+        }
         if (notifPanelOpen) {
           const np = shadow && shadow.getElementById('wbNotifPanel');
           const nb = shadow && shadow.getElementById('hNotif');

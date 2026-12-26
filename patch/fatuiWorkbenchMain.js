@@ -730,6 +730,15 @@ function registerWorkbenchIpc(getThemeRoot) {
     }
   });
 
+  // === Real-Time Current-Turn Workflow Trace (Plan A Dynamic Island Live Timeline, Read-Only <2ms) ===
+  ipcMain.handle('shaoou:wb-live-trace', (_e, payload) => {
+    try {
+      return readLiveTurnTrace(payload || {});
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
+    }
+  });
+
   // === 4-State Lifecycle Memory Digest (Today Active -> 3d Silent AI Deep Compress -> +3d Permanent Freeze) ===
   const resolveLifecycleScriptPath = () => {
     const root = typeof getThemeRoot === 'function' ? getThemeRoot() : '';
@@ -1107,6 +1116,239 @@ function readRealConversationContext(opts = {}) {
   return Object.assign({ ok: true, source: 'transcript', convId }, parsed);
 }
 
+function unwrapTranscriptArg(v) {
+  if (typeof v !== 'string') return v;
+  const t = v.trim();
+  if (!t) return '';
+  if ((t[0] === '"' && t[t.length - 1] === '"') || (t[0] === '[' && t[t.length - 1] === ']') || (t[0] === '{' && t[t.length - 1] === '}')) {
+    try { return JSON.parse(t); } catch {}
+  }
+  return v;
+}
+
+function formatTraceToolAction(tc) {
+  const name = String((tc && tc.name) || '').trim();
+  const rawArgs = (tc && (tc.arguments || tc.args)) || {};
+  const arg = (k) => unwrapTranscriptArg(rawArgs[k]);
+  const summary = String(arg('toolSummary') || '').trim();
+
+  if (name === 'read_file') {
+    const p = String(arg('Path') || '');
+    const base = p ? path.basename(p) : '文件';
+    const s = arg('StartLine');
+    const e = arg('EndLine');
+    const range = (s || e) ? ` (${s || 1}-${e || '末'}行)` : '';
+    return { icon: '📄', verb: '读取文件', label: `${base}${range}` };
+  }
+  if (name === 'edit_file') {
+    const p = String(arg('Path') || '');
+    return { icon: '✏️', verb: '修改文件', label: p ? path.basename(p) : '源码' };
+  }
+  if (name === 'write_file') {
+    const p = String(arg('Path') || '');
+    return { icon: '📝', verb: '写入文件', label: p ? path.basename(p) : '新文件' };
+  }
+  if (name === 'run_command') {
+    const cmd = String(arg('CommandLine') || '').replace(/\s+/g, ' ').trim();
+    return { icon: '⚡', verb: '运行命令', label: summary || cmd.slice(0, 56) || 'Shell 指令' };
+  }
+  if (name === 'mcp_agy-fast_fast_apply_edits') {
+    const edits = arg('edits');
+    const count = Array.isArray(edits) ? edits.length : 0;
+    const files = Array.isArray(edits) ? edits.slice(0, 2).map((x) => path.basename(String(x && x.path || ''))).filter(Boolean).join('、') : '';
+    const detail = summary || (count ? `${files}${count > 2 ? ` 等 ${count} 个文件` : ''}` : '批量改动');
+    return { icon: '✏️', verb: '批量编辑', label: detail };
+  }
+  if (name === 'mcp_agy-fast_fast_batch_search') {
+    const qs = arg('queries');
+    const count = Array.isArray(qs) ? qs.length : 0;
+    return { icon: '🔍', verb: '并行检索', label: summary || (count ? `${count} 条并行代码搜索` : '代码库检索') };
+  }
+  if (name === 'mcp_agy-fast_fast_quick_outline' || name === 'mcp_agy-fast_fast_read_slices') {
+    return { icon: '🧭', verb: '结构扫描', label: summary || '提取文件大纲/切片' };
+  }
+  if (name === 'mcp_agy-fast_fast_run_checks') {
+    return { icon: '🧪', verb: '并行校验', label: summary || '测试与语法检查' };
+  }
+  if (name === 'search_web') {
+    return { icon: '🌐', verb: '联网搜索', label: String(arg('query') || '').slice(0, 52) || '网络信息' };
+  }
+  if (name === 'invoke_subagent') {
+    const role = String(arg('Role') || arg('TypeName') || '子代理');
+    return { icon: '🤖', verb: '派发子代理', label: role };
+  }
+  if (name === 'manage_task') {
+    return { icon: '⚙️', verb: '后台任务', label: `${arg('Action') || 'check'}` };
+  }
+  if (name === 'call_mcp_tool') {
+    return { icon: '🔌', verb: '调用 MCP', label: `${arg('ServerName') || ''}/${arg('ToolName') || ''}`.replace(/^\/|\/$/g, '') };
+  }
+  return { icon: '🔧', verb: name || '执行操作', label: summary || '' };
+}
+
+function formatClockHms(tsMs) {
+  if (!tsMs || !Number.isFinite(tsMs)) return '';
+  const d = new Date(tsMs);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+}
+
+function parseLiveTurnTrace(transcriptPath, nowMs = Date.now()) {
+  if (!transcriptPath || !fs.existsSync(transcriptPath)) return null;
+  const fd = fs.openSync(transcriptPath, 'r');
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.size) return null;
+    const readLen = Math.min(stat.size, 393216);
+    const startPos = Math.max(0, stat.size - readLen);
+    const buf = Buffer.alloc(readLen);
+    fs.readSync(fd, buf, 0, readLen, startPos);
+    const lines = buf.toString('utf8').split('\n');
+    if (startPos > 0) lines.shift();
+
+    const recs = [];
+    for (const line of lines) {
+      const t = line.trim();
+      if (!t || t[0] !== '{') continue;
+      try { recs.push(JSON.parse(t)); } catch {}
+    }
+    if (!recs.length) return null;
+
+    // Locate latest genuine USER_INPUT boundary (ignore synthetic system notices)
+    let turnStartIdx = -1;
+    for (let i = recs.length - 1; i >= 0; i--) {
+      if (recs[i].type === 'USER_INPUT' && recs[i].source !== 'SYSTEM') {
+        turnStartIdx = i;
+        break;
+      }
+    }
+    if (turnStartIdx < 0) return null;
+
+    const turnRecs = recs.slice(turnStartIdx);
+    const userRec = turnRecs[0];
+    const turnStartedAt = userRec.created_at ? Date.parse(userRec.created_at) : 0;
+    const rawUser = String(userRec.content || '');
+    const reqM = rawUser.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
+    const userAskPreview = (reqM ? reqM[1] : rawUser).replace(/\s+/g, ' ').trim().slice(0, 46);
+
+    let steps = [];
+    let focus = '';
+    let lastThinking = '';
+    const actions = [];
+    let finalReplyAt = 0;
+
+    for (let i = 1; i < turnRecs.length; i++) {
+      const r = turnRecs[i];
+      const recTs = r.created_at ? Date.parse(r.created_at) : 0;
+      if (r.type === 'PLANNER_RESPONSE') {
+        if (r.thinking && typeof r.thinking === 'string') {
+          const firstThought = r.thinking.replace(/\s+/g, ' ').trim().slice(0, 68);
+          if (firstThought) lastThinking = firstThought;
+        }
+        const tcs = Array.isArray(r.tool_calls) ? r.tool_calls : [];
+        if (tcs.length === 0 && r.content && String(r.content).trim().length > 0) {
+          finalReplyAt = recTs || nowMs;
+          continue;
+        }
+        // Find when this batch of tool calls finished (next record after its tool results)
+        let batchEndTs = 0;
+        let hasError = false;
+        for (let j = i + 1; j < turnRecs.length; j++) {
+          const nxt = turnRecs[j];
+          if (nxt.type === 'GENERIC') {
+            if (typeof nxt.exit_code === 'number' && nxt.exit_code !== 0) hasError = true;
+            if (nxt.created_at) batchEndTs = Date.parse(nxt.created_at) || batchEndTs;
+          } else if (nxt.type === 'PLANNER_RESPONSE' || nxt.type === 'SYSTEM_MESSAGE') {
+            if (!batchEndTs && nxt.created_at) batchEndTs = Date.parse(nxt.created_at) || 0;
+            break;
+          }
+        }
+        const isLastBatch = !turnRecs.slice(i + 1).some((x) => x.type === 'PLANNER_RESPONSE');
+        const stillRunning = isLastBatch && !batchEndTs && !finalReplyAt;
+
+        for (const tc of tcs) {
+          const nm = String((tc && tc.name) || '');
+          if (nm === 'update_steps') {
+            const rawSteps = unwrapTranscriptArg((tc.arguments || tc.args || {}).steps);
+            if (Array.isArray(rawSteps)) {
+              steps = rawSteps.map((s) => ({
+                title: String((s && s.title) || '').trim(),
+                status: String((s && s.status) || 'pending'),
+              })).filter((s) => s.title);
+            }
+            continue;
+          }
+          if (nm === 'update_focus') {
+            const f = String(unwrapTranscriptArg((tc.arguments || tc.args || {}).focus) || '').trim();
+            if (f) focus = f;
+            continue;
+          }
+          const fmt = formatTraceToolAction(tc);
+          const durSec = recTs
+            ? Math.max(0.1, ((stillRunning ? nowMs : (batchEndTs || recTs)) - recTs) / 1000)
+            : 0;
+          actions.push({
+            id: `${r.step_index || i}_${actions.length}`,
+            time: formatClockHms(recTs),
+            atMs: recTs,
+            icon: fmt.icon,
+            verb: fmt.verb,
+            label: fmt.label,
+            status: stillRunning ? 'running' : (hasError ? 'warn' : 'done'),
+            durationSec: Number(durSec.toFixed(1)),
+          });
+        }
+      }
+    }
+
+    const lastRec = turnRecs[turnRecs.length - 1];
+    const isRunning = !finalReplyAt && (
+      actions.some((a) => a.status === 'running')
+      || (lastRec && lastRec.type === 'USER_INPUT')
+      || (lastRec && lastRec.type === 'GENERIC')
+    );
+
+    const endMs = finalReplyAt || nowMs;
+    const turnElapsedSec = turnStartedAt ? Math.max(0.1, Number(((endMs - turnStartedAt) / 1000).toFixed(1))) : 0;
+    const doneSteps = steps.filter((s) => s.status === 'done').length;
+    const progressPct = steps.length > 0
+      ? Math.round((doneSteps / steps.length) * 100)
+      : (isRunning ? Math.min(92, 18 + actions.length * 14) : 100);
+
+    return {
+      turnStartedAt,
+      turnElapsedSec,
+      isRunning,
+      userAskPreview,
+      focus,
+      lastThinking,
+      steps,
+      doneSteps,
+      totalSteps: steps.length,
+      progressPct,
+      actions: actions.slice(-24),
+      totalActions: actions.length,
+    };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function readLiveTurnTrace(opts = {}) {
+  const antigravityDir = opts.antigravityDir || path.join(os.homedir(), '.gemini', 'antigravity');
+  let convId = '';
+  const rawId = String(opts.convId || '').trim();
+  const idMatch = rawId.match(UUID_RE);
+  if (idMatch) convId = idMatch[0].toLowerCase();
+  if (!convId && opts.convTitle) convId = findConvIdInSummariesDb(antigravityDir, opts.convTitle);
+  if (!convId && opts.snippet) convId = findConvIdBySnippet(antigravityDir, opts.snippet);
+  if (!convId) return { ok: false, reason: 'not_found' };
+
+  const tp = path.join(antigravityDir, 'brain', convId, '.system_generated', 'logs', 'transcript.jsonl');
+  const trace = parseLiveTurnTrace(tp, opts.nowMs);
+  if (!trace) return { ok: false, convId, reason: 'no_trace' };
+  return Object.assign({ ok: true, convId }, trace);
+}
+
 function digestRecentConversations(opts = {}) {
   return memoryLifecycle.evaluateLifecycleMemories(opts);
 }
@@ -1115,6 +1357,8 @@ module.exports = {
   registerWorkbenchIpc,
   readRealConversationContext,
   parseTranscriptTail,
+  parseLiveTurnTrace,
+  readLiveTurnTrace,
   digestRecentConversations,
   evaluateLifecycleMemories: memoryLifecycle.evaluateLifecycleMemories,
   applyAiCompressionResults: memoryLifecycle.applyAiCompressionResults,

@@ -3729,84 +3729,207 @@ ${bundle.userCss || ''}
       return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    function inferBlockLang(raw, domLang) {
+      const hint = String(domLang || '').trim().toUpperCase();
+      const src = String(raw || '').trim();
+      const hasBoxChars = /[┌┐└┘├┤┬┴┼│─╭╮╰╯▓░▶▼►▸]/.test(src);
+      if (hasBoxChars && (src.match(/[┌┐└┘│─╭╮╰╯]/g) || []).length >= 6) return 'UI草图';
+      if (hint && hint !== 'CODE' && hint !== 'TEXT' && hint !== 'PLAINTEXT') return hint;
+      if (/^[\{\[]/.test(src) && /"\s*:/.test(src)) return 'JSON';
+      if (/^(diff --git|@@\s+-\d+|---\s+[ab]\/)/m.test(src)) return 'DIFF';
+      if (/\b(SELECT|INSERT|UPDATE|DELETE|CREATE\s+TABLE)\b/i.test(src) && /\b(FROM|INTO|WHERE|VALUES)\b/i.test(src)) return 'SQL';
+      if (/^\s*(?:from\s+\S+\s+import|import\s+\S+|def\s+\w+\s*\(|class\s+\w+\s*\()/m.test(src) && !/;\s*$/m.test(src)) return 'PYTHON';
+      if (/^\s*(?:\$\s+)?(?:npm|npx|node|git|python|pip|curl|docker|powershell|Start-Process|Get-Content|cd\s+)/m.test(src)) return 'CLI';
+      if (/@keyframes\b|backdrop-filter:|display:\s*(?:flex|grid)|--[\w-]+\s*:/i.test(src)) return 'CSS';
+      if (/<(?:div|section|button|svg|script|style|span|html)\b/i.test(src) && /<\/[a-z]+>/i.test(src)) return 'HTML';
+      if (/\b(?:function|const|let|async|await|module\.exports|import\s+.*from)\b/.test(src)) return 'JS/TS';
+      if (/^#{1,4}\s+\S/m.test(src) || /^\s*[-*]\s+\*\*/m.test(src)) return 'MARKDOWN';
+      return hint || 'TEXT';
+    }
+
     function analyzeCodeForShaoOu(raw, langLabel, lineCount) {
       const src = String(raw || '');
+      const lines = src.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const lang = inferBlockLang(src, langLabel);
       const uses = [];
       const effects = [];
       const pros = [];
 
-      // Extract key exported symbols / functions / classes / top keys
-      const syms = [];
-      const fnMatches = src.matchAll(/(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|class)|def|class)\s+([A-Za-z_$][\w$]*)/g);
-      for (const m of fnMatches) {
-        if (m[1] && !syms.includes(m[1]) && syms.length < 4) syms.push(m[1]);
+      // Deterministic full-content FNV-1a hash so every distinct block gets distinct canon voice lines
+      let hash = 2166136261;
+      for (let i = 0; i < Math.min(src.length, 600); i++) {
+        hash ^= src.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
       }
-      if (syms.length === 0) {
-        const keyMatches = src.matchAll(/^\s{1,4}["']?([A-Za-z_$][\w$-]{2,24})["']?\s*:/gm);
-        for (const m of keyMatches) {
+      const seed = Math.abs(hash >>> 0);
+
+      // 1. ASCII / Unicode UI Wireframe or Flowchart
+      if (lang === 'UI草图') {
+        const labels = [];
+        for (const l of lines) {
+          const cleaned = l.replace(/[┌┐└┘├┤┬┴┼│─╭╮╰╯▓░═║╔╗╚╝]+/g, ' ').replace(/\s+/g, ' ').trim();
+          if (cleaned.length >= 3 && !labels.includes(cleaned)) labels.push(cleaned.slice(0, 32));
+          if (labels.length >= 4) break;
+        }
+        const statusHits = (src.match(/[✓✔◉●○⏳🗜❄️🤖]/g) || []).length;
+        const pctHit = src.match(/\d{1,3}%/);
+        uses.push(`可视化界面/流程草图（${lineCount} 行），核心呈现：${labels.slice(0, 2).map((x) => `「${x}」`).join('、') || '多区域分层结构'}`);
+        if (labels.length > 2) uses.push(`包含细化子项：${labels.slice(2, 4).join(' / ')}`);
+        effects.push('在写代码前先把布局骨架、状态层级与视觉动线具象化，大幅减少返工与理解偏差');
+        if (pctHit || statusHits >= 2) effects.push(`内置状态符号${statusHits ? `（${statusHits} 处节点）` : ''}${pctHit ? `与进度示意（${pctHit[0]}）` : ''}，一眼看清动态流转`);
+        pros.push(`纯文本即完成信息架构原型，无需外部画图工具即可直观对齐交互方案`);
+        pros.push(lines.length <= 20 ? `版面精炼（${lineCount} 行），重点区域与层次边界划分清楚` : `信息密度高（${lineCount} 行），覆盖主视图与明细层级`);
+      } else if (lang === 'CLI') {
+        // 2. Shell / PowerShell / Terminal Pipeline
+        const cmds = [];
+        for (const m of src.matchAll(/(?:^|[;&|]\s*)(?:npx\s+)?(git|npm|node|python3?|pip|curl|docker|powershell|Start-Process|Get-Content|Remove-Item|Copy-Item|cd)\b([^\r\n;&|]{0,28})/gim)) {
+          const item = `${m[1]}${(m[2] || '').trim() ? ' ' + m[2].trim().slice(0, 22) : ''}`.trim();
+          if (!cmds.includes(item) && cmds.length < 4) cmds.push(item);
+        }
+        const chained = /&&|\|/.test(src);
+        const hasWrite = /\b(push|commit|install|rm|Remove-Item|Copy-Item|write|build)\b/i.test(src);
+        uses.push(`终端命令脚本（${lineCount} 行），依次调用：${cmds.length ? cmds.map((c) => `\`${c}\``).join(' → ') : '本机系统工具链'}`);
+        if (chained) uses.push('通过链式操作符（&& / 管道）串联多阶段动作，前一步失败即中止');
+        effects.push(hasWrite ? '会触发实际构建、文件改动或远端同步，执行后即可见到落盘结果' : '以只读诊断或查询为主，快速输出状态信息而不改动项目源码');
+        pros.push(chained ? '具备短路保护，避免前序步骤出错后继续误执行后续命令' : '指令步骤直观透明，便于复制到终端逐条复现与排障');
+        pros.push(`纯 CLI 自动化路径（${lineCount} 行），可无缝并入批处理或定时任务`);
+      } else if (lang === 'JSON' || (/schema|palette|version|manifest|sidecar|args/i.test(src) && /^\s*[\{\[]/.test(src.trim()))) {
+        // 3. JSON / Declarative Manifest
+        const keys = [];
+        for (const m of src.matchAll(/"([A-Za-z_][\w$-]{1,28})"\s*:/g)) {
+          if (!keys.includes(m[1]) && keys.length < 5) keys.push(m[1]);
+        }
+        uses.push(`声明式 ${lang} 配置清单（${lineCount} 行），核心字段：${keys.length ? keys.map((k) => `\`${k}\``).join('、') : '结构化键值参数'}`);
+        effects.push('把可变参数、路径或规则与代码逻辑解耦，修改配置即可热生效而无需重编内核');
+        pros.push('结构规整易校验，方便导入导出、版本对比与社区二次定制');
+        if (keys.some((k) => /schema|version/i.test(k))) pros.push('自带 schema/version 版本锚点，升级兼容性可控');
+      } else if (lang === 'CSS') {
+        // 4. CSS / Optical Styling
+        const sels = [];
+        for (const m of src.matchAll(/([.#][\w-]{2,26})\s*\{/g)) {
+          if (!sels.includes(m[1]) && sels.length < 4) sels.push(m[1]);
+        }
+        const hasAnim = /@keyframes|animation:|transition:/i.test(src);
+        const hasGlass = /backdrop-filter|blur\(/i.test(src);
+        const hasVars = /--[\w-]+/.test(src);
+        uses.push(`样式规则集（${lineCount} 行），作用于：${sels.length ? sels.map((s) => `\`${s}\``).join('、') : '页面视觉组件'}`);
+        if (hasGlass || hasAnim) uses.push(`运用了${[hasGlass ? '毛玻璃光学模糊' : '', hasAnim ? '平滑过渡/关键帧动效' : ''].filter(Boolean).join('与')}`);
+        effects.push('直接塑造组件配色、层次光影与悬停交互反馈，决定第一眼视觉质感');
+        if (hasVars) pros.push('使用 CSS 自定义变量驱动主题色，暗色/暖色/浅色切换成本极低');
+        if (hasAnim) pros.push('动画基于 CSS 属性过渡，GPU 合成流畅且不阻塞 JS 主线程');
+        if (pros.length === 0) pros.push(`样式选择器聚焦（${lineCount} 行），改动范围可控不易污染全局`);
+      } else if (lang === 'DIFF') {
+        // 5. Git Diff Patch
+        const adds = lines.filter((l) => l.startsWith('+') && !l.startsWith('+++')).length;
+        const dels = lines.filter((l) => l.startsWith('-') && !l.startsWith('---')).length;
+        uses.push(`代码变更差异补丁（新增 +${adds} 行 / 删除 -${dels} 行），精确记录本次修改范围`);
+        effects.push('帮助在合并或部署前逐行核对增删边界，避免误改无关逻辑');
+        pros.push(adds + dels <= 40 ? '改动面收敛克制，属于低风险精准补丁' : '增删上下文完整，方便回溯每一处逻辑演变');
+      } else {
+        // 6. General Programming Code (JS/TS/Python/HTML/SQL/etc.)
+        const syms = [];
+        for (const m of src.matchAll(/(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|class)|async\s+function|function|def|class)\s+([A-Za-z_$][\w$]*)/g)) {
           if (m[1] && !syms.includes(m[1]) && syms.length < 4) syms.push(m[1]);
+        }
+        if (syms.length === 0) {
+          for (const m of src.matchAll(/^\s{0,4}["']?([A-Za-z_$][\w$-]{2,24})["']?\s*[:=]/gm)) {
+            if (m[1] && !syms.includes(m[1]) && syms.length < 4) syms.push(m[1]);
+          }
+        }
+        const hasAsync = /\basync\b|\bawait\b|Promise\.|fetch\(|http\.|https\./i.test(src);
+        const hasDom = /document\.|querySelector|addEventListener|createElement|shadow|innerHTML|useState/i.test(src);
+        const hasIpc = /ipcMain|ipcRenderer|WebSocket|Notification|BrowserWindow/i.test(src);
+        const hasFs = /\bfs\.|readFile|writeFile|readdir|path\.join|open\(/i.test(src);
+        const hasAudio = /AudioContext|oscillator|acoustic|musicbox|chime|ratchet/i.test(src);
+        const hasTry = /\btry\s*\{|\bexcept\b|\.catch\(/i.test(src);
+        const hasExport = /\bexport\b|module\.exports/i.test(src);
+        const hasLoop = /\b(for|while)\s*\(|\.map\(|\.filter\(|\.forEach\(/i.test(src);
+        const hasComments = /\/\/|\/\*|#\s+\S/.test(src);
+
+        if (syms.length > 0) uses.push(`核心函数/符号定义：${syms.map((x) => `\`${x}\``).join('、')}`);
+        if (hasIpc) uses.push('跨进程 IPC 通信桥接：打通渲染层界面与 Electron 主进程能力');
+        if (hasFs) uses.push('本地文件读写 / 路径解析：负责持久化状态或扫描磁盘数据');
+        if (hasDom) uses.push('界面 DOM 渲染与交互监听：实时更新组件状态与用户操作反馈');
+        if (hasAsync) uses.push('异步并发 / 网络请求调度：非阻塞完成耗时任务');
+        if (hasAudio) uses.push('纯代码音频合成：驱动微交互声学反馈');
+        if (uses.length === 0) {
+          const firstMeaningful = lines.find((l) => l.length >= 6 && !/^[{}()[\];]+$/.test(l)) || '';
+          uses.push(`${lang} 代码片段（${lineCount} 行），核心逻辑围绕「${firstMeaningful.slice(0, 34)}」展开`);
+        }
+
+        if (hasFs) effects.push('让数据稳定落盘或从本地读取，重启应用后状态依然完整保留');
+        if (hasIpc) effects.push('前端沙箱无需直接碰 Node 权限，即可安全调用系统级能力');
+        if (hasDom) effects.push('操作后界面即时响应，无需整页刷新即可呈现新状态');
+        if (hasAsync) effects.push('耗时流程全部放到后台异步执行，主界面保持丝滑不掉帧');
+        if (effects.length === 0) effects.push(hasLoop ? '批量遍历并转换数据结构，输出规整可用的下游结果' : '将关键规则独立封装，便于后续模块直接复用或扩展');
+
+        if (hasExport) pros.push('模块对外接口明确，便于单元测试与跨文件复用');
+        if (hasTry) pros.push('带异常捕获兜底，局部出错不会拖垮整个窗口进程');
+        else if (hasFs || hasAsync) pros.push('建议后续留意外部 I/O 失败场景，必要时补一层 try/catch 防御');
+        if (hasAsync) pros.push('非阻塞异步设计，避免长时间占死事件循环');
+        if (hasComments) pros.push('关键位置附带语义注释，后期回顾和交接成本低');
+        if (pros.length < 2) {
+          pros.push(lineCount <= 40 ? `体量克制（${lineCount} 行），单一职责清晰、排障定位快` : `逻辑分块较完整（${lineCount} 行），建议配合顶部折叠条高效浏览`);
         }
       }
 
-      const isConfig = /schema|palette|version|config|manifest|theme|json/i.test(src) || /^\s*[\{\[]/.test(src.trim());
-      const hasAsync = /\basync\b|\bawait\b|Promise\.|fetch\(|urlopen|http/i.test(src);
-      const hasDom = /document\.|querySelector|addEventListener|createElement|shadow|useState|useEffect|return\s*</i.test(src);
-      const hasIpc = /ipcMain|ipcRenderer|WebSocket|Runtime\.|addBinding|Notification/i.test(src);
-      const hasAudio = /AudioContext|oscillator|acoustic|musicbox|chime|ratchet/i.test(src);
-      const hasTry = /\btry\s*\{|\bexcept\b|\.catch\(/i.test(src);
-      const hasExport = /\bexport\b|module\.exports/i.test(src);
-      const hasComments = /\/\/|\/\*|#\s+\S/.test(src);
+      // Rich archetype-aware & content-hashed Columbina / Sandrone canon quotes (never stuck on 1 static line!)
+      const colPools = {
+        UI草图: [
+          '「先把轮廓轻轻画在月光下，再去添砖加瓦——这样连风都不会吹歪它的形状。」',
+          '「这幅草图排得安安静静的，哪一块先亮、哪一块后收，一眼就能望到尽头呢。」',
+          '「像是一张折叠起来的星图……还没动笔写代码，就已经能看见它舒展时的样子了。」',
+        ],
+        CLI: [
+          '「一串首尾相衔的命令，像一排听话的小铃铛，轻轻拨动第一颗，后面便依次响起。」',
+          '「这些指令走得又快又干脆呢。放心，这层浮影只是帮你看清它们要去哪儿，不会擅自按回车。」',
+        ],
+        JSON: [
+          '「把零碎的约定整齐地收进花括号里，就像把羽毛按月相排好——随时翻开都不会乱。」',
+          '「字段们彼此靠得很安稳，不必改动核心机关，只改一两行便能换一种模样。」',
+        ],
+        CSS: [
+          '「光影、雾气和一点点微弱的星辉……原来界面之所以柔和，都藏在这些细密的刻度里。」',
+          '「配色与呼吸感调得恰到好处呢，像霜月落在窗棂上一样轻盈。」',
+        ],
+        default: [
+          '「我习惯用月矩力去感受它的脉络，这比逐行去看更清楚。放心，只是映在眼前的影子，不会碰坏你的原文件。」',
+          '「偶尔遇到有趣的结构，我也会透过镂空的眼罩悄悄看一眼。原处的每一行都安安静静的，没有被动过。」',
+          '「嗯……规律还算清晰，不像桑多涅背后的发条那样让人猜不透。这层浮影只在屏幕停留，不会改写原稿。」',
+          '「它并不急着向谁解释自己。但既然你驻足看它，我便把它的来路与去向轻轻指给你看。」',
+        ],
+      };
+      const colList = colPools[lang] || colPools.default;
+      const colQuote = colList[seed % colList.length];
 
-      if (syms.length > 0) uses.push(`核心定义与入口：${syms.map((x) => `\`${x}\``).join('、')}`);
-      if (isConfig) uses.push('声明式配置 / 协议清单：集中描述主题参数、配色与功能开关');
-      if (hasIpc) uses.push('进程间通信 / 桥接逻辑：打通前端界面与底层桌面系统能力');
-      if (hasDom) uses.push('界面交互与 DOM 渲染控制：实时响应用户操作并更新视觉层');
-      if (hasAsync) uses.push('异步数据流 / 网络调度：非阻塞拉取或协同后台任务');
-      if (hasAudio) uses.push('声学与感官反馈：用纯代码驱动交互音效或触感提示');
-      if (uses.length < 2) uses.push(`一段 ${langLabel} 功能模块（共 ${lineCount} 行），用于封装当前步骤的逻辑实现`);
+      const sanPools = {
+        UI草图: [
+          '「先出布局草图再动手敲代码，总算像个有章法的工程师了。结构层级咬合得不错，准许动工。」',
+          '「用纯字符就把交互状态机画明白了，省得后面返工扯皮——嗯，这份草图勉强入得了我的眼。」',
+        ],
+        CLI: [
+          '「命令链路倒是干脆利落。不过执行前自己看清楚参数和顺序，出了岔子我可不替你擦屁股。」',
+          '「用脚本串联流程总比手工一遍遍点鼠标强。顺序没错，执行完记得核对退出码。」',
+        ],
+        JSON: [
+          '「把参数和执行逻辑拆开，本就是最基本的礼仪。能整理到这种整洁程度，勉强算过关。」',
+          '「字段定义清晰，没有多余的废话。后面扩展功能时，别把这份契约写乱了就行。」',
+        ],
+        CSS: [
+          '「光学模糊和动效节奏拿捏得还行，没弄成那种廉价晃眼的霓虹灯——这点值得表扬。」',
+          '「样式层和逻辑层井水不犯河水，发条和表壳就该这么各司其职。」',
+        ],
+        default: [
+          '「解算完毕。各处函数与边界咬合得还算利落，勉强够格让我放下茶杯多看两眼。至于原文件，我才懒得替你改。」',
+          '「逻辑主线没绕弯子，算是清醒的写法。想再深挖每一行边界条件？点下面叫 AI 逐行拆，别耽误我喝茶。」',
+          '「结构框架立住了，细节也算经得起推敲。至少不是那种把所有东西糊成一团的灾难代码。」',
+          '「核心脉络和优缺点我都替你标好了。该优化的地方心里有数就行，我只在屏幕外评审，绝不越界改你源码。」',
+        ],
+      };
+      const sanList = sanPools[lang] || sanPools.default;
+      const sanQuote = sanList[(seed >> 3) % sanList.length];
 
-      if (isConfig && !hasDom && !hasAsync) {
-        effects.push('无需改核心业务代码，调整清单字段即可热切换外观、资源与开关行为');
-      }
-      if (hasDom) effects.push('直接在对话或桌面视图层呈现交互组件，视觉反馈即时可见');
-      if (hasIpc) effects.push('让前端安全调用本地文件、系统通知或原生桌面窗口能力');
-      if (hasAsync) effects.push('后台异步执行耗时流程，保证主界面流畅不卡顿');
-      if (hasAudio) effects.push('交互瞬间提供清脆克制的听觉反馈，显著提升操作质感');
-      if (effects.length === 0) effects.push('提供清晰、可复用的执行结果，方便后续模块直接调用或扩展');
-
-      if (hasExport) pros.push('模块化边界清晰，对外只暴露明确接口，便于复用与单测');
-      if (isConfig) pros.push('数据与逻辑解耦（声明式结构），社区他人可零代码扩展或定制');
-      if (hasTry) pros.push('内置异常兜底保护，局部波动不会拖垮整个主程序');
-      if (hasAsync) pros.push('采用非阻塞异步模型，避免界面掉帧或假死');
-      if (hasComments) pros.push('包含清晰语义注释，阅读与二次维护成本低');
-      if (lineCount <= 45) pros.push(`结构紧凑（${lineCount} 行），职责单一、一眼可读懂`);
-      else pros.push(`逻辑分段明确（${lineCount} 行），配合折叠条可大幅提升长文浏览效率`);
-
-      // Deterministic seed from code content so each code block gets a fitting, stable canon quote
-      let hash = 0;
-      for (let i = 0; i < Math.min(src.length, 160); i++) hash = ((hash << 5) - hash + src.charCodeAt(i)) | 0;
-      const idx = Math.abs(hash);
-
-      const colLines = [
-        '「我习惯用月矩力去感受它的脉络，这比逐行去看更清楚。放心，只是映在眼前的影子，不会碰坏你的原文件。」',
-        '「偶尔遇到好奇的结构，我也会透过镂空的眼罩悄悄看一眼。原处的每一行都安安静静的，没有被动过。」',
-        '「嗯……规律还算清晰，不像桑多涅背后的发条那样让人猜不透。这层浮影只在屏幕停留，不会改写原稿。」',
-        '「它并不急着向谁解释自己。但既然你驻足看它，我便把它的去向轻轻指给你看。」',
-      ];
-      const colQuote = colLines[idx % colLines.length];
-
-      let sanQuote;
-      if (isConfig && !hasDom && !hasAsync) {
-        sanQuote = '「把参数和执行逻辑拆开，本就是最基本的礼仪。不过好吧，能写到这种整洁程度，勉强算过关。」';
-      } else if (hasAsync || hasIpc) {
-        sanQuote = '「解算完毕。真受不了那些把阻塞逻辑全堆在主线程的蠢办法——好在这段还算清醒，没把流程搅成一团乱麻。」';
-      } else if (pros.length >= 3) {
-        sanQuote = '「解算完毕。好好看清楚了——各处变量和边界咬合得还算利落，勉强够格让我放下茶杯多看两眼。至于原文件，我才懒得替你动手改。」';
-      } else {
-        sanQuote = '「该看懂的地方我已经替你标出来了。想再细究每一行的变量与推演？点下面，别耽误我喝茶的时间。」';
-      }
-
-      return { uses: uses.slice(0, 3), effects: effects.slice(0, 2), pros: pros.slice(0, 3), colQuote, sanQuote };
+      return { lang, uses: uses.slice(0, 3), effects: effects.slice(0, 2), pros: pros.slice(0, 3), colQuote, sanQuote };
     }
 
     function closeCodeSpotlight() {
@@ -3871,6 +3994,7 @@ ${bundle.userCss || ''}
       }
 
       const info = analyzeCodeForShaoOu(raw, langLabel, lineCount);
+      const displayLang = info.lang || langLabel;
       const colImg = (bundle.assets && (bundle.assets.spotlightColumbina || bundle.assets.avatarColumbina || bundle.assets.petColWink)) || '';
       const sanImg = (bundle.assets && (bundle.assets.spotlightSandrone || bundle.assets.avatarSandrone || bundle.assets.petSanIdea)) || '';
 
@@ -3882,7 +4006,7 @@ ${bundle.userCss || ''}
           ${colImg ? `<img class="so-spot-standee" src="${colImg}" alt="哥伦比娅" />` : ''}
           <div class="so-spot-head">
             <span class="so-spot-name">☾ 哥伦比娅 · 月矩力感知</span>
-            <span class="so-spot-badge">${escHtml(langLabel)} · ${lineCount}行</span>
+            <span class="so-spot-badge">${escHtml(displayLang)} · ${lineCount}行</span>
           </div>
           <div class="so-spot-sec">
             <div class="so-spot-sec-t">✦ 它在做什么</div>
@@ -4012,12 +4136,17 @@ ${bundle.userCss || ''}
           explainBtn.onclick = (ev) => {
             ev.stopPropagation();
             if (el.classList.contains('so-code-collapsed')) setCollapsed(false);
-            openCodeSpotlight(el, explainBtn, raw, langLabel, lineCount);
+            // Re-read live DOM text on click so streamed code blocks are 100% complete (never stale!)
+            const fresh = extractBlockTextAndLines(el);
+            const liveRaw = (fresh && fresh.raw && fresh.raw.length >= raw.length) ? fresh.raw : raw;
+            const liveLines = (fresh && fresh.lineCount) ? fresh.lineCount : lineCount;
+            openCodeSpotlight(el, explainBtn, liveRaw, langLabel, liveLines);
           };
           bar.querySelector('.so-cb-copy').onclick = async (ev) => {
             ev.stopPropagation();
             try {
-              await navigator.clipboard.writeText(raw);
+              const fresh = extractBlockTextAndLines(el);
+              await navigator.clipboard.writeText((fresh && fresh.raw) || raw);
               playAcousticFx('chime');
               const cb = bar.querySelector('.so-cb-copy');
               if (cb) { cb.textContent = '✓ 已复制'; setTimeout(() => { cb.textContent = '📋 复制'; }, 1400); }
@@ -4048,7 +4177,7 @@ ${bundle.userCss || ''}
 
     function reportStatus(dark) {
       void ipc.invoke('shaoou:report-status', {
-        engine: 'shaoou-v9.8.1-prism-flagship',
+        engine: 'shaoou-v9.9.0-prism-flagship',
         loadedAt: new Date().toISOString(),
         dark,
         colorMode: cfg.colorMode,

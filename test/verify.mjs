@@ -76,13 +76,13 @@ test('All 4 real-artist Muse circular animated WebPs exist & have valid RIFF/WEB
   }
 });
 
-test('Manifest (plugin.json) & default config.json are valid JSON with v9.8 metadata', () => {
+test('Manifest (plugin.json) & default config.json are valid JSON with v9.9 metadata', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin', 'plugin.json'), 'utf8'));
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'config.json'), 'utf8'));
   const pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'theme-pack.json'), 'utf8'));
-  assert.equal(pkg.version, '9.8.1');
-  assert.equal(plugin.version, '9.8.1');
+  assert.equal(pkg.version, '9.9.0');
+  assert.equal(plugin.version, '9.9.0');
   assert.equal(pack.schema, 'shaoou-prism-pack/1');
   assert.ok(cfg.wallpaperOpacity >= 0.8 && cfg.wallpaperOpacity <= 1.0);
   assert.equal(cfg.enableDesktopNotifications, true);
@@ -189,7 +189,7 @@ await test('fatuiWorkbench.js runtime dry-run mounts Dynamic Island & Notificati
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(errs.length, 0, `Workbench boot threw runtime warning/error: ${errs.join('; ')}`);
   const wbHost = body.children.find((c) => c.id === 'shaoou-wb-root');
-  assert.ok(wbHost && wbHost.innerHTML.includes('wbHud') && wbHost.innerHTML.includes('wbNotifPanel'), 'Dynamic Island or Notification Center did not mount!');
+  assert.ok(wbHost && wbHost.innerHTML.includes('wbHud') && wbHost.innerHTML.includes('wbNotifPanel') && wbHost.innerHTML.includes('wbTracePop'), 'Dynamic Island, Notification Center, or Live Trace panel did not mount!');
 });
 
 test('No legacy ugly procedural canvas cat code remains in fatuiWorkbench.js', () => {
@@ -341,6 +341,50 @@ await test('Permanent Memory Vault survives updates, creates rolling backup, and
     assert.ok(promptTxt.includes('--stdin'), 'AI distill prompt must use PowerShell-safe --stdin pipe');
   } finally {
     try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch {}
+  }
+});
+
+await test('Live turn workflow trace (parseLiveTurnTrace) preserves cumulative steps, focus & action durations without overwriting', async () => {
+  const os = await import('node:os');
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const { parseLiveTurnTrace } = req(path.join(ROOT, 'patch', 'fatuiWorkbenchMain.js'));
+  const tmpFile = path.join(os.tmpdir(), `shaoou-trace-test-${Date.now()}.jsonl`);
+  try {
+    const t0 = Date.parse('2026-12-26T15:30:00Z');
+    fs.writeFileSync(tmpFile, [
+      JSON.stringify({ step_index: 1, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: '2026-12-26T15:30:00Z', content: '<USER_REQUEST>\n帮我加上实时步骤时间轴\n</USER_REQUEST>' }),
+      JSON.stringify({
+        step_index: 2, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-12-26T15:30:01Z',
+        tool_calls: [
+          { name: 'update_steps', arguments: { steps: JSON.stringify([{ title: '读取代码', status: 'in_progress' }, { title: '实现时间轴', status: 'pending' }]) } },
+          { name: 'update_focus', arguments: { focus: JSON.stringify('Reading workbench source') } },
+          { name: 'read_file', arguments: { Path: JSON.stringify('C:\\proj\\fatuiWorkbench.js'), StartLine: '1', EndLine: '80' } },
+        ],
+      }),
+      JSON.stringify({ step_index: 3, source: 'MODEL', type: 'GENERIC', created_at: '2026-12-26T15:30:02Z', content: 'ok' }),
+      JSON.stringify({
+        step_index: 4, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-12-26T15:30:03Z',
+        tool_calls: [
+          { name: 'update_steps', arguments: { steps: JSON.stringify([{ title: '读取代码', status: 'done' }, { title: '实现时间轴', status: 'in_progress' }]) } },
+          { name: 'run_command', arguments: { toolSummary: JSON.stringify('Run unit tests'), CommandLine: JSON.stringify('npm test') } },
+        ],
+      }),
+    ].join('\n') + '\n', 'utf8');
+
+    const tr = parseLiveTurnTrace(tmpFile, t0 + 7000);
+    assert.ok(tr && tr.isRunning === true, 'Active running turn should report isRunning=true');
+    assert.equal(tr.totalSteps, 2);
+    assert.equal(tr.doneSteps, 1);
+    assert.equal(tr.progressPct, 50);
+    assert.equal(tr.focus, 'Reading workbench source');
+    assert.equal(tr.actions.length, 2, 'Both earlier read_file AND current run_command must remain in cumulative timeline');
+    assert.equal(tr.actions[0].status, 'done');
+    assert.ok(tr.actions[0].label.includes('fatuiWorkbench.js'));
+    assert.equal(tr.actions[1].status, 'running');
+    assert.ok(tr.actions[1].durationSec >= 3.5);
+  } finally {
+    try { fs.unlinkSync(tmpFile); } catch {}
   }
 });
 
