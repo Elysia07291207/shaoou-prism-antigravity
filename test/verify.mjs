@@ -76,13 +76,13 @@ test('All 4 real-artist Muse circular animated WebPs exist & have valid RIFF/WEB
   }
 });
 
-test('Manifest (plugin.json) & default config.json are valid JSON with v9.7 metadata', () => {
+test('Manifest (plugin.json) & default config.json are valid JSON with v9.8 metadata', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin', 'plugin.json'), 'utf8'));
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'config.json'), 'utf8'));
   const pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'theme-pack.json'), 'utf8'));
-  assert.equal(pkg.version, '9.7.0');
-  assert.equal(plugin.version, '9.7.0');
+  assert.equal(pkg.version, '9.8.0');
+  assert.equal(plugin.version, '9.8.0');
   assert.equal(pack.schema, 'shaoou-prism-pack/1');
   assert.ok(cfg.wallpaperOpacity >= 0.8 && cfg.wallpaperOpacity <= 1.0);
   assert.equal(cfg.enableDesktopNotifications, true);
@@ -276,15 +276,56 @@ await test('Permanent Memory Vault survives updates, creates rolling backup, and
     ].join('\n') + '\n', 'utf8');
 
     const cur = loadWorkbenchState(null, vaultDir);
-    const d1 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: cur.memories, days: 7 });
-    assert.equal(d1.added, 1, `Expected exactly 1 real conversation digested (skipping subagent), got ${d1.added}`);
-    assert.ok(d1.memories.some((m) => m.id === 'm_manual'), 'Manual pinned memory was lost!');
-    assert.ok(d1.memories.some((m) => m.sourceConvId === realConvId && m.tag === '会话摘要'), 'Digested conversation missing!');
+    const day0Ms = Date.parse('2026-12-26T12:00:00Z');
+    const d0 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: cur.memories, days: 45, nowMs: day0Ms });
+    assert.equal(d0.added, 1, `Expected 1 real conversation digested (skipping subagent), got ${d0.added}`);
+    const rec0 = d0.memories.find((m) => m.sourceConvId === realConvId);
+    assert.ok(rec0 && rec0.lifecycle === 'active', `Day 0 active state expected, got ${rec0 && rec0.lifecycle}`);
+    assert.ok(d0.memories.some((m) => m.id === 'm_manual'), 'Manual pinned memory was lost!');
 
-    // 3. Re-running with unchanged mtime skips duplicate work
-    const d2 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: d1.memories, days: 7 });
-    assert.equal(d2.added, 0);
-    assert.equal(d2.updated, 0);
+    // 3. Day 1..2 with NO new USER_INPUT -> idle (0 updates, mere view/mtime never triggers re-summary!)
+    const day2Ms = day0Ms + 2 * 86400000;
+    const d2 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: d0.memories, days: 45, nowMs: day2Ms });
+    assert.equal(d2.pendingAi.length, 0);
+    assert.equal(d2.memories.find((m) => m.sourceConvId === realConvId).lifecycle, 'idle');
+
+    // 4. Day 3.2 with NO new USER_INPUT -> queued for 1x AI deep compression (pending_ai_compress)
+    const day3Ms = day0Ms + 3.2 * 86400000;
+    const d3 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: d2.memories, days: 45, nowMs: day3Ms });
+    assert.equal(d3.pendingAi.length, 1, 'Expected Day-3 silent session queued for AI deep compression');
+    assert.equal(d3.memories.find((m) => m.sourceConvId === realConvId).lifecycle, 'pending_ai_compress');
+
+    // 5. Apply AI deep compression result -> transitions to compressed (tagged AI沉淀)
+    const { applyAiCompressionResults } = req(path.join(ROOT, 'patch', 'fatuiMemoryLifecycle.js'));
+    const aiApplied = applyAiCompressionResults(d3.memories, [{ convId: realConvId, summary: '已完成永久记忆库迁移并建立4态生命周期引擎。' }], { nowMs: day3Ms });
+    assert.equal(aiApplied.applied, 1);
+    const recComp = aiApplied.memories.find((m) => m.sourceConvId === realConvId);
+    assert.equal(recComp.lifecycle, 'compressed');
+    assert.equal(recComp.compressedMethod, 'ai');
+
+    // 6. Day 5 (2 days after compression) -> still compressed, NOT re-queued for AI!
+    const day5Ms = day3Ms + 2 * 86400000;
+    const d5 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: aiApplied.memories, days: 45, nowMs: day5Ms });
+    assert.equal(d5.pendingAi.length, 0, 'Already-compressed session must NOT re-queue for AI');
+    assert.equal(d5.memories.find((m) => m.sourceConvId === realConvId).lifecycle, 'compressed');
+
+    // 7. Day 6.5 (+3.3 days after compression, still no user msg) -> permanently FROZEN!
+    const day6Ms = day3Ms + 3.3 * 86400000;
+    const d6 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: d5.memories, days: 45, nowMs: day6Ms });
+    assert.equal(d6.frozenNow, 1);
+    assert.equal(d6.memories.find((m) => m.sourceConvId === realConvId).lifecycle, 'frozen');
+
+    // 8. Day 12 -> still FROZEN, 0 pendingAi, never touched again!
+    const day12Ms = day6Ms + 6 * 86400000;
+    const d12 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: d6.memories, days: 45, nowMs: day12Ms });
+    assert.equal(d12.pendingAi.length, 0);
+    assert.equal(d12.memories.find((m) => m.sourceConvId === realConvId).lifecycle, 'frozen');
+
+    // 9. Re-awakening: user sends a genuine new USER_INPUT on Day 15 -> revives immediately to active!
+    const day15Iso = new Date(day12Ms + 3 * 86400000).toISOString();
+    fs.appendFileSync(realLog, JSON.stringify({ type: 'USER_INPUT', created_at: day15Iso, content: '<USER_REQUEST>\n我回来继续扩展这个记忆功能了\n</USER_REQUEST>' }) + '\n', 'utf8');
+    const d15 = digestRecentConversations({ antigravityDir: agyDir, existingMemories: d12.memories, days: 45, nowMs: Date.parse(day15Iso) + 60000 });
+    assert.equal(d15.memories.find((m) => m.sourceConvId === realConvId).lifecycle, 'active', 'Frozen session must revive when user sends a genuine new message');
   } finally {
     try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch {}
   }

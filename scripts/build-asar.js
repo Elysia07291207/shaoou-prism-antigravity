@@ -170,9 +170,11 @@ try {
 
   const chromeHelperDst = path.join(extractDir, 'dist', 'fatuiTheme.js');
   const wbMainDst = path.join(extractDir, 'dist', 'fatuiWorkbenchMain.js');
+  const memLcDst = path.join(extractDir, 'dist', 'fatuiMemoryLifecycle.js');
   const splashDst = path.join(extractDir, 'dist', 'fatuiSplash.js');
   fs.copyFileSync(path.join(projectRoot, 'patch', 'fatuiTheme.js'), chromeHelperDst);
   fs.copyFileSync(path.join(projectRoot, 'patch', 'fatuiWorkbenchMain.js'), wbMainDst);
+  fs.copyFileSync(path.join(projectRoot, 'patch', 'fatuiMemoryLifecycle.js'), memLcDst);
   fs.copyFileSync(path.join(projectRoot, 'patch', 'fatuiSplash.js'), splashDst);
 
   // 2b. Upgrade native startup loading splash in dist/loadingOverlay.js to ShaoOu Prism Frost-Moon Astrolabe
@@ -211,8 +213,8 @@ try {
   fs.writeFileSync(preloadPath, preloadSrc, 'utf8');
 
   // 4. Pre-pack strict JS syntax verification (prevents white-screen crashes!)
-  console.log('[ShaoOuBuild v9.5] Verifying JS syntax of all patched modules...');
-  for (const target of [utilsPath, loadingOverlayPath, splashDst, chromeHelperDst, wbMainDst, preloadPath]) {
+  console.log('[ShaoOuBuild v9.8] Verifying JS syntax of all patched modules...');
+  for (const target of [utilsPath, loadingOverlayPath, splashDst, chromeHelperDst, wbMainDst, memLcDst, preloadPath]) {
     if (fs.existsSync(target)) execFileSync(process.execPath, ['--check', target], { stdio: 'inherit' });
   }
 
@@ -234,7 +236,7 @@ try {
     path.join(outDir, 'build-meta.json'),
     JSON.stringify({
       version: builtVer,
-      engine: 'shaoou-v9.7.0-prism-flagship',
+      engine: 'shaoou-v9.8.0-prism-flagship',
       localized: cnApplied,
       sizeBytes: fs.statSync(outAsar).size,
       builtAt: new Date().toISOString(),

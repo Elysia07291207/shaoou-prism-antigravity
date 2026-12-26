@@ -183,6 +183,8 @@ $dstScripts = Join-Path $ThemeDst 'scripts'
 New-Item -ItemType Directory -Path $dstScripts -Force | Out-Null
 $dailyPy = Join-Path $PSScriptRoot 'daily-wallpaper-refresh.py'
 if (Test-Path $dailyPy) { Copy-Item $dailyPy (Join-Path $dstScripts 'daily-wallpaper-refresh.py') -Force }
+$memLcJs = Join-Path $ProjectRoot 'patch\fatuiMemoryLifecycle.js'
+if (Test-Path $memLcJs) { Copy-Item $memLcJs (Join-Path $dstScripts 'memory-lifecycle.js') -Force }
 if ($savedUserCss) {
     [System.IO.File]::WriteAllText((Join-Path $ThemeDst 'user-override.css'), $savedUserCss, (New-Object System.Text.UTF8Encoding($false)))
 }

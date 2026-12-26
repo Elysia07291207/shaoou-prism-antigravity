@@ -102,6 +102,8 @@
     let memFilter = 'all';
     let memTagPick = '偏好';
     let memDigestBusy = false;
+    let memAiBusy = false;
+    let memAiCfgOpen = false;
     let lastAutoDigestAttemptAt = 0;
     let lastAutoDigestConvSig = '';
 
@@ -118,14 +120,22 @@
         const res = await ipc.invoke('shaoou:wb-memory-digest', opts);
         if (res && res.state) wbState = Object.assign({}, wbState, res.state);
         if (res && res.ok && !res.skipped) {
+          const parts = [];
+          if (res.added > 0) parts.push(`新增 ${res.added}`);
+          if (res.updated > 0) parts.push(`更新 ${res.updated}`);
+          if (res.aiAutoCompressed > 0) parts.push(`🤖 AI精炼 ${res.aiAutoCompressed}`);
+          if (res.frozenNow > 0) parts.push(`❄️ 冻结 ${res.frozenNow}`);
           if (opts.force) {
-            if (res.added > 0 || res.updated > 0) {
-              wbToast(`🌙 已汇总近期会话：新增 ${res.added} 条、更新 ${res.updated} 条（已同步原生 Rules）`);
+            if (parts.length) {
+              wbToast(`🌙 会话生命周期扫描完成：${parts.join(' / ')}${res.pendingAiCount > 0 ? `（另有 ${res.pendingAiCount} 段满3天待AI提炼）` : ''}`);
+            } else if (res.pendingAiCount > 0) {
+              wbToast(`🤖 发现 ${res.pendingAiCount} 段满 3 天未交互会话，点「一键 AI 深度提炼」即可精炼`);
             } else {
-              wbToast(`🌙 已扫描 ${res.totalScanned || 0} 段会话，记忆库已是最新`);
+              wbToast(`🌙 已扫描 ${res.totalScanned || 0} 段会话，记忆状态已是最新`);
             }
-          } else if (res.added > 0) {
-            wbToast(`🌙 每日会话记忆已自动更新（+${res.added} 条会话摘要）`);
+          } else if (parts.length || res.pendingAiCount > 0) {
+            const msg = parts.length ? `🌙 每日会话记忆已更新（${parts.join(' / ')}）` : `🤖 有 ${res.pendingAiCount} 段满3天会话待 AI 深度提炼`;
+            wbToast(msg);
           }
         }
         return res;
@@ -136,6 +146,35 @@
         updateHud();
         syncLeftSidebarNav();
         syncComposerMicroBar();
+        if (drawerOpen && activeTab === 'brain') renderTabContent();
+      }
+    }
+
+    async function runAiCompressNow(mode) {
+      if (memAiBusy) return;
+      memAiBusy = true;
+      if (drawerOpen && activeTab === 'brain') renderTabContent();
+      try {
+        const res = await ipc.invoke('shaoou:wb-memory-ai-compress', { mode });
+        if (res && res.state) wbState = Object.assign({}, wbState, res.state);
+        if (!res || !res.ok) {
+          wbToast(`⚠️ AI 提炼失败：${(res && res.error) || '请稍后重试'}`);
+          return;
+        }
+        if (res.mode === 'none') {
+          wbToast('✦ 当前没有满 3 天待 AI 深度提炼的会话');
+        } else if (res.mode === 'api') {
+          wbToast(`🤖 AI 已深度提炼 ${res.applied} 段满 3 天会话并同步原生 Rules！`);
+        } else if (res.mode === 'composer' && res.prompt) {
+          if (injectToComposer(res.prompt, true)) {
+            wbToast(`🤖 已向当前 AI 发送 ${res.pendingCount} 段满 3 天会话的深度提炼任务！`);
+            if (!wbState.dockPinned) closeDrawer();
+          }
+        }
+      } catch {
+        wbToast('⚠️ 调用 AI 提炼失败');
+      } finally {
+        memAiBusy = false;
         if (drawerOpen && activeTab === 'brain') renderTabContent();
       }
     }
@@ -2492,17 +2531,29 @@
       if (activeTab === 'brain') {
         const curP = getPersonaObj();
         const allMems = Array.isArray(wbState.memories) ? wbState.memories : [];
+        const lcStats = {
+          active: allMems.filter((m) => m.autoDigest && m.lifecycle === 'active').length,
+          idle: allMems.filter((m) => m.autoDigest && (!m.lifecycle || m.lifecycle === 'idle')).length,
+          pendingAi: allMems.filter((m) => m.autoDigest && m.lifecycle === 'pending_ai_compress').length,
+          compressed: allMems.filter((m) => m.autoDigest && m.lifecycle === 'compressed').length,
+          frozen: allMems.filter((m) => m.autoDigest && m.lifecycle === 'frozen').length,
+        };
         const filterDefs = [
           { id: 'all', label: `全部 (${allMems.length})` },
-          { id: '偏好', label: `#偏好 (${allMems.filter((m) => (m.tag || '偏好') === '偏好').length})` },
-          { id: '项目', label: `#项目 (${allMems.filter((m) => m.tag === '项目').length})` },
-          { id: '避坑', label: `#避坑 (${allMems.filter((m) => m.tag === '避坑').length})` },
-          { id: '会话摘要', label: `#会话摘要 (${allMems.filter((m) => m.tag === '会话摘要' || m.autoDigest).length})` },
+          { id: 'manual', label: `手动/偏好 (${allMems.filter((m) => !m.autoDigest || m.pinned).length})` },
+          { id: 'active', label: `🟢活跃 (${lcStats.active})` },
+          { id: 'pending_ai_compress', label: `🤖待AI (${lcStats.pendingAi})` },
+          { id: 'compressed', label: `🗜沉淀 (${lcStats.compressed})` },
+          { id: 'frozen', label: `❄️冻结 (${lcStats.frozen})` },
           { id: '小花导入', label: `#小花 (${allMems.filter((m) => m.tag === '小花导入').length})` },
         ];
         const filteredMems = allMems.filter((m) => {
           if (!memFilter || memFilter === 'all') return true;
-          if (memFilter === '会话摘要') return m.tag === '会话摘要' || !!m.autoDigest;
+          if (memFilter === 'manual') return !m.autoDigest || !!m.pinned;
+          if (memFilter === 'active') return m.autoDigest && (m.lifecycle === 'active' || m.lifecycle === 'idle');
+          if (memFilter === 'pending_ai_compress') return m.autoDigest && m.lifecycle === 'pending_ai_compress';
+          if (memFilter === 'compressed') return m.autoDigest && m.lifecycle === 'compressed';
+          if (memFilter === 'frozen') return m.autoDigest && m.lifecycle === 'frozen';
           return (m.tag || '偏好') === memFilter;
         });
         const sortedMems = [...filteredMems].sort((a, b) => {
@@ -2510,9 +2561,18 @@
           if (pinDiff) return pinDiff;
           return String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''));
         });
+        const badgeForMem = (m) => {
+          if (m.pinned) return '📌 ';
+          if (!m.autoDigest) return '◇ ';
+          if (m.lifecycle === 'active') return '🟢 ';
+          if (m.lifecycle === 'pending_ai_compress') return '🤖 ';
+          if (m.lifecycle === 'compressed') return '🗜 ';
+          if (m.lifecycle === 'frozen') return '❄️ ';
+          return '⏳ ';
+        };
         const lastRunLabel = wbState.autoDigestLastRun
-          ? `上次自动汇总：${String(wbState.autoDigestLastRun).replace('T', ' ').slice(0, 16)}`
-          : '尚未自动汇总，点击下方即可立即扫描近期会话';
+          ? `上次扫描：${String(wbState.autoDigestLastRun).replace('T', ' ').slice(0, 16)}`
+          : '尚未扫描，点击右侧即可立即检测';
         const modeVal = wbState.autoDigestMode || 'daily';
         body.innerHTML = `
           <div class="wb-sec-t">角色卡 / 模式（切换实时写入原生 Rules）</div>
@@ -2527,31 +2587,63 @@
           ${curP.desc ? `<div class="wb-note"><span>${esc(curP.desc)}</span>${curP.prompt ? '<button class="wb-mini pri" id="bApplyPersonaNow">立即生效</button>' : ''}</div>` : ''}
 
           <div class="wb-note" style="margin-top:8px;align-items:center;justify-content:space-between;gap:6px;">
-            <span style="font-size:11px;line-height:1.4;">🛡️ 永久记忆库：<code>~/.gemini/antigravity/shaoou-memory</code><br/>更新主题或反重力永不丢失，已自动同步原生 Rules</span>
+            <span style="font-size:11px;line-height:1.4;">🛡️ 永久记忆库：<code>~/.gemini/antigravity/shaoou-memory</code><br/>更新主题/反重力永不丢失 · 已实时同步原生 Rules</span>
             <button class="wb-mini" id="bOpenMemDir" title="在资源管理器打开永久记忆库目录">📂 目录</button>
           </div>
 
           <div class="wb-subrow" style="margin-top:10px;">
-            <span class="wb-sec-t" style="margin:0;">双层长期记忆（📌 置顶优先）</span>
+            <span class="wb-sec-t" style="margin:0;">双层长期记忆 & 4态生命周期</span>
             <label class="wb-chk"><input type="checkbox" id="cMemOn" ${wbState.memoryEnabled ? 'checked' : ''}/>记忆开</label>
           </div>
 
           <div class="wb-note" style="margin:6px 0;flex-direction:column;align-items:stretch;gap:6px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-              <label class="wb-chk" style="font-size:11.5px;"><input type="checkbox" id="cAutoDigest" ${wbState.autoDigestEnabled ? 'checked' : ''}/>定时自动总结各段会话存入记忆</label>
-              <span style="font-size:10.5px;opacity:.72;">零 Token 本地解析</span>
+              <label class="wb-chk" style="font-size:11.5px;"><input type="checkbox" id="cAutoDigest" ${wbState.autoDigestEnabled ? 'checked' : ''}/>今日发消息→总结｜满3天→AI精炼｜再3天→冻结</label>
+            </div>
+            <div style="font-size:10.5px;opacity:.84;display:flex;flex-wrap:wrap;gap:6px;">
+              <span>🟢 活跃 ${lcStats.active}</span>
+              <span>⏳ 静默 ${lcStats.idle}</span>
+              <span>🤖 待AI ${lcStats.pendingAi}</span>
+              <span>🗜 沉淀 ${lcStats.compressed}</span>
+              <span>❄️ 冻结 ${lcStats.frozen}</span>
             </div>
             <div class="wb-chips" style="margin:0;">
               ${[
                 { id: 'daily', label: '每日首次/新会话' },
-                { id: 'new_session', label: '每次开新会话增量' },
-                { id: 'manual', label: '仅手动汇总' },
+                { id: 'new_session', label: '每次新会话增量' },
+                { id: 'manual', label: '仅手动' },
               ].map((md) => `<button class="wb-chip${modeVal === md.id ? ' on' : ''}" data-dmode="${md.id}">${md.label}</button>`).join('')}
+              <button class="wb-chip${memAiCfgOpen ? ' on' : ''}" id="bToggleAiCfg">⚙️ AI提炼通道</button>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;opacity:.78;">
               <span>${esc(lastRunLabel)}</span>
-              <button class="wb-mini pri" id="bDigestNow" ${memDigestBusy ? 'disabled' : ''}>${memDigestBusy ? '扫描中…' : '🌙 立即汇总近期会话'}</button>
+              <button class="wb-mini pri" id="bDigestNow" ${memDigestBusy ? 'disabled' : ''}>${memDigestBusy ? '扫描中…' : '🌙 立即扫描'}</button>
             </div>
+            ${lcStats.pendingAi > 0 ? `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;background:rgba(238,130,171,.14);border:1px solid rgba(238,130,171,.36);">
+                <span style="font-size:11px;line-height:1.35;">🤖 有 <b>${lcStats.pendingAi}</b> 段满 3 天未发新消息会话待 AI 深度提炼（仅提炼 1 次，再静默 3 天永久冻结）</span>
+                <button class="wb-mini pri" id="bAiCompressNow" ${memAiBusy ? 'disabled' : ''}>${memAiBusy ? '提炼中…' : '🤖 立即 AI 提炼'}</button>
+              </div>
+            ` : ''}
+            ${memAiCfgOpen ? `
+              <div style="display:flex;flex-direction:column;gap:5px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08);font-size:11px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span>方案 A（零 API Key）：Antigravity 原生每日定时任务</span>
+                  <button class="wb-mini pri" id="bInstallAuto">${wbState.aiAutomationInstalled ? '↻ 重建每日23:00任务' : '📅 生成每日23:00任务'}</button>
+                </div>
+                <div style="opacity:.75;font-size:10.5px;">方案 B（可选静默后台直连）：填 Gemini / OpenAI 兼容或本地 Ollama 接口，满 3 天后台全自动 AI 精炼（仅存本机永久库，永不同步到 Rules）</div>
+                <div style="display:flex;gap:4px;">
+                  <button class="wb-chip${(wbState.aiCompressProvider || 'gemini') === 'gemini' ? ' on' : ''}" data-aiprov="gemini">Gemini API</button>
+                  <button class="wb-chip${wbState.aiCompressProvider === 'openai' ? ' on' : ''}" data-aiprov="openai">OpenAI / Ollama 兼容</button>
+                </div>
+                <input class="wb-inp" id="iAiModel" value="${esc(wbState.aiCompressModel || 'gemini-2.5-flash')}" placeholder="模型名，如 gemini-2.5-flash / deepseek-chat / qwen2.5"/>
+                <input class="wb-inp" id="iAiEndpoint" value="${esc(wbState.aiCompressEndpoint || '')}" placeholder="端点 URL（Gemini 留空默认官方；Ollama 填 http://127.0.0.1:11434/v1/chat/completions）"/>
+                <div style="display:flex;gap:4px;">
+                  <input class="wb-inp" id="iAiKey" type="password" value="${esc(wbState.aiCompressApiKey || '')}" placeholder="API Key（本地 Ollama 可留空）"/>
+                  <button class="wb-btn pri" id="bSaveAiCfg">保存</button>
+                </div>
+              </div>
+            ` : ''}
           </div>
 
           <div class="wb-chips" style="margin-bottom:5px;">
@@ -2567,7 +2659,7 @@
           <div class="wb-list tiny">
             ${sortedMems.map((m) => `
               <div class="wb-row">
-                <span class="wb-row-main" title="${esc(m.text)}">${m.pinned ? '📌 ' : (m.autoDigest ? '🌙 ' : '◇ ')}${m.tag ? `<code class="g-code">${esc(m.tag)}</code>` : ''}${esc(m.text)}</span>
+                <span class="wb-row-main" title="${esc(m.text)}">${badgeForMem(m)}${m.tag ? `<code class="g-code">${esc(m.tag)}</code>` : ''}${esc(m.text)}</span>
                 <span class="wb-row-acts">
                   <button class="wb-mini${m.pinned ? ' on' : ''}" data-mpin="${esc(m.id)}" title="置顶/取消置顶（置顶后永不被自动覆盖）">顶</button>
                   <button class="wb-mini" data-mdel="${esc(m.id)}">删</button>
@@ -2610,7 +2702,7 @@
         if (autoDigChk) autoDigChk.onchange = (e) => {
           const on = !!e.target.checked;
           void saveState({ autoDigestEnabled: on });
-          wbToast(on ? '已开启定时自动会话摘要记忆' : '已暂停自动会话摘要');
+          wbToast(on ? '已开启 4 态会话记忆生命周期自动管理' : '已暂停自动会话摘要');
         };
         shadow.querySelectorAll('[data-dmode]').forEach((b) => {
           b.onclick = () => {
@@ -2618,8 +2710,38 @@
             void saveState({ autoDigestMode: mode, autoDigestEnabled: mode !== 'manual' ? true : wbState.autoDigestEnabled });
           };
         });
+        const tglAiCfg = shadow.getElementById('bToggleAiCfg');
+        if (tglAiCfg) tglAiCfg.onclick = () => { memAiCfgOpen = !memAiCfgOpen; renderTabContent(); };
         const digNowBtn = shadow.getElementById('bDigestNow');
-        if (digNowBtn) digNowBtn.onclick = () => { void runMemoryDigest({ force: true, days: 14 }); };
+        if (digNowBtn) digNowBtn.onclick = () => { void runMemoryDigest({ force: true, days: 45 }); };
+        const aiCompBtn = shadow.getElementById('bAiCompressNow');
+        if (aiCompBtn) aiCompBtn.onclick = () => { void runAiCompressNow(); };
+        const instAutoBtn = shadow.getElementById('bInstallAuto');
+        if (instAutoBtn) instAutoBtn.onclick = async () => {
+          const r = await ipc.invoke('shaoou:wb-memory-install-automation', { hour: 23, timezone: 'Asia/Shanghai' });
+          if (r && r.ok) {
+            if (r.state) wbState = Object.assign({}, wbState, r.state);
+            wbToast('📅 已生成每日 23:00 AI 提炼任务（请到左侧「自动化」面板手动开启）');
+            renderTabContent();
+          } else {
+            wbToast(`⚠️ 生成失败：${(r && r.error) || '未知错误'}`);
+          }
+        };
+        shadow.querySelectorAll('[data-aiprov]').forEach((b) => {
+          b.onclick = () => { void saveState({ aiCompressProvider: b.getAttribute('data-aiprov') }); };
+        });
+        const saveAiCfgBtn = shadow.getElementById('bSaveAiCfg');
+        if (saveAiCfgBtn) saveAiCfgBtn.onclick = () => {
+          const m = shadow.getElementById('iAiModel');
+          const ep = shadow.getElementById('iAiEndpoint');
+          const k = shadow.getElementById('iAiKey');
+          void saveState({
+            aiCompressModel: m ? m.value.trim() : 'gemini-2.5-flash',
+            aiCompressEndpoint: ep ? ep.value.trim() : '',
+            aiCompressApiKey: k ? k.value.trim() : '',
+          });
+          wbToast('✦ AI 深度提炼通道配置已保存到本机永久库');
+        };
         shadow.querySelectorAll('[data-mtag]').forEach((b) => {
           b.onclick = () => { memTagPick = b.getAttribute('data-mtag'); renderTabContent(); };
         });
