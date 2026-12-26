@@ -232,22 +232,44 @@
     function findVisibleCompactCommandItem() {
       const popSel = '[role="listbox"], [role="menu"], [cmdk-list], [data-radix-popper-content-wrapper], [data-floating-ui-portal], [class*="slash" i], [class*="command" i], [class*="suggestion" i], [class*="popover" i], [class*="autocomplete" i]';
       const containers = Array.from(document.querySelectorAll(popSel)).filter((el) => {
-        if (!el || el.closest('#shaoou-wb-root, #shaoou-studio-host, [data-so-model-menu="1"]')) return false;
+        if (!el || el.closest('#shaoou-wb-root, #shaoou-studio-host, .so-ratchet-panel')) return false;
         const r = el.getBoundingClientRect();
         return r.width > 60 && r.height > 20;
       });
       for (const box of containers) {
-        const items = Array.from(box.querySelectorAll('[role="option"], [role="menuitem"], [cmdk-item], button, li, [tabindex]'));
+        const items = Array.from(box.querySelectorAll('[role="option"], [role="menuitem"], [cmdk-item], button, li, [tabindex], div'));
+        let best = null;
         for (const it of items) {
+          if (it.closest && it.closest('.so-ratchet-panel, .so-mm-banner')) continue;
           const r = it.getBoundingClientRect();
-          if (r.width < 30 || r.height < 14) continue;
+          if (r.width < 40 || r.height < 16 || r.height > 88) continue;
           const txt = String(it.innerText || it.textContent || '').replace(/\s+/g, ' ').trim();
-          if (/^\/?compact\b|\/compact\b|压缩上下文|总结并压缩/i.test(txt)) {
-            return it;
+          if (!txt || txt.length > 220) continue;
+          if (/^\/?compact\b|Compact the conversation|summarize history to free up|压缩上下文/i.test(txt)) {
+            // Prefer the most specific (smallest area) clickable row
+            if (!best || (r.width * r.height) < (best.area)) {
+              best = { el: it, area: r.width * r.height };
+            }
           }
         }
+        if (best) return best.el;
       }
       return null;
+    }
+
+    function findComposerSendButton(card) {
+      if (!card) return null;
+      const direct = card.querySelector('button[aria-label*="Send" i], button[aria-label*="发送"], button[aria-label*="Submit" i], button[data-testid*="send" i], button[type="submit"]');
+      if (direct && !direct.disabled) return direct;
+      // Fallback: rightmost enabled circular icon button inside composer card (Antigravity's → send orb)
+      const btns = Array.from(card.querySelectorAll('button')).filter((b) => {
+        if (!b || b.disabled || b.closest('.so-tb-inline, .so-pet-dock')) return false;
+        const r = b.getBoundingClientRect();
+        return r.width >= 24 && r.width <= 52 && r.height >= 24 && r.height <= 52;
+      });
+      if (!btns.length) return null;
+      btns.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right);
+      return btns[0] || null;
     }
 
     function triggerNativeCompact() {
@@ -271,7 +293,7 @@
         return false;
       }
 
-      // 1. Clear editor & type '/' first so Antigravity's slash-command suggestion popup opens natively
+      // 1. Clear editor & type '/' first so Antigravity's native slash-command suggestion popup opens cleanly
       try {
         editor.focus();
         dispatchEditorText(editor, '', true);
@@ -279,6 +301,29 @@
         dispatchEditorText(editor, '/', false);
         editor.dispatchEvent(new KeyboardEvent('keyup', { key: '/', code: 'Slash', keyCode: 191, which: 191, bubbles: true }));
       } catch {}
+
+      const submitAcceptedCompact = () => {
+        setTimeout(() => {
+          try {
+            const rawNow = (editor.tagName === 'TEXTAREA' || editor.tagName === 'INPUT')
+              ? String(editor.value || '').trim()
+              : String(editor.textContent || '').trim();
+            if (!rawNow) {
+              wbToast('🗜 正在后台压缩上下文，完成后水位将自动更新！');
+              setTimeout(() => updateAlchemyVial(true), 3500);
+              setTimeout(() => updateAlchemyVial(true), 8500);
+              return;
+            }
+            // Slash command was accepted into the composer -> submit immediately so compression starts with 1 click!
+            const sendBtn = findComposerSendButton(card);
+            if (sendBtn && !sendBtn.disabled) sendBtn.click();
+            else editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+            wbToast('🗜 已自动触发 /compact 上下文压缩！');
+            setTimeout(() => updateAlchemyVial(true), 3500);
+            setTimeout(() => updateAlchemyVial(true), 8500);
+          } catch {}
+        }, 180);
+      };
 
       // 2. Type 'compact' right after '/' so the slash menu filters to /compact
       setTimeout(() => {
@@ -301,43 +346,41 @@
             } catch {
               try { opt.click(); } catch {}
             }
-            // 4. After selecting the slash command item, check if it executed immediately or turned into a command chip
+            // If popup stays open after click, press Enter once to accept highlighted item, then auto-submit
             setTimeout(() => {
-              try {
-                const rawNow = (editor.tagName === 'TEXTAREA' || editor.tagName === 'INPUT')
-                  ? String(editor.value || '').trim()
-                  : String(editor.textContent || '').trim();
-                if (!rawNow) {
-                  wbToast('🗜 已触发原生 /compact 压缩上下文！');
-                  return;
-                }
-                const hasChip = Boolean(
-                  editor.querySelector && editor.querySelector('[contenteditable="false"], [data-lexical-decorator], [class*="chip" i], [class*="pill" i], [class*="tag" i], [class*="command" i], [class*="slash" i]')
-                );
-                if (hasChip || rawNow !== '/compact') {
-                  const sendBtn = card && card.querySelector('button[aria-label*="Send"], button[aria-label*="发送"], button[type="submit"]');
-                  if (sendBtn && !sendBtn.disabled) sendBtn.click();
-                  else editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-                  wbToast('🗜 已提交原生 /compact 压缩指令！');
-                } else {
-                  // Safety guard: never send plain un-converted "/compact" text as a chat message!
+              if (findVisibleCompactCommandItem()) {
+                try {
                   editor.focus();
-                  wbToast('✦ 已选中 /compact，请按一下回车键确认执行压缩');
-                }
-              } catch {}
-            }, 220);
+                  editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+                } catch {}
+              }
+              submitAcceptedCompact();
+            }, 140);
             return;
           }
           if (attempts < 6) {
             setTimeout(pollPopup, 120);
           } else {
-            // Safety guard: slash popup didn't appear — DO NOT send raw plain text "/compact"!
-            editor.focus();
-            wbToast('✦ 已填入 /compact（请点选上方斜杠命令或按回车执行，避免误发普通消息）');
+            // Fallback: press Enter once in case slash popover uses non-standard markup, then verify
+            try {
+              editor.focus();
+              editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+            } catch {}
+            setTimeout(() => {
+              const rawNow = (editor.tagName === 'TEXTAREA' || editor.tagName === 'INPUT')
+                ? String(editor.value || '').trim()
+                : String(editor.textContent || '').trim();
+              if (!rawNow) {
+                wbToast('🗜 已触发 /compact 上下文压缩！');
+                setTimeout(() => updateAlchemyVial(true), 4000);
+              } else {
+                wbToast('✦ 已填入 /compact，请按一下回车确认执行压缩');
+              }
+            }, 220);
           }
         };
-        setTimeout(pollPopup, 180);
-      }, 110);
+        setTimeout(pollPopup, 160);
+      }, 95);
       return true;
     }
 
@@ -3287,6 +3330,15 @@
           if (probeItems.length < 2) continue;
           const combined = probeItems.map((i) => i.innerText || i.textContent || '').join(' ');
           if (!/Gemini|Claude|Neon|Carbon|Helium|Hydrogen|Flash|Orchestrator/i.test(combined)) continue;
+          // CRITICAL GUARD: NEVER hijack Antigravity's /slash-command or @mention autocomplete popups!
+          if (/Compact the conversation|summarize history|ego-browser|brainstorming|SKILL\.md|斜杠|压缩上下文/i.test(combined)) continue;
+          const edCheck = getComposerEditor().editor;
+          const edTxt = edCheck ? String(edCheck.value || edCheck.textContent || '').trim() : '';
+          const nativeModelBtn = findNativeModelButton();
+          const modelBtnExpanded = Boolean(nativeModelBtn && (nativeModelBtn.getAttribute('aria-expanded') === 'true' || nativeModelBtn.getAttribute('data-state') === 'open'));
+          if (/^[/@]/.test(edTxt) && !modelBtnExpanded) continue;
+          const preModels = discoverLiveModels(container);
+          if (preModels.length < 2) continue;
 
           // 1. Transform native model menu into Flowing Liquid-Glass Star-Chart
           container.setAttribute('data-so-model-menu', '1');
@@ -3308,7 +3360,7 @@
           ];
 
           const curInfo = readLiveModelInfo();
-          const modelDefs = discoverLiveModels(container);
+          const modelDefs = preModels;
           let liveMap = discoverLiveEffortMap(container, curInfo);
           let curModelIdx = Math.max(0, modelDefs.findIndex((m) => m.active || (curInfo.family && m.key === curInfo.family.toLowerCase())));
           let curTierIdx = tierDefs.findIndex((t) => t.id === (liveMap.activeTier || curInfo.tier));
