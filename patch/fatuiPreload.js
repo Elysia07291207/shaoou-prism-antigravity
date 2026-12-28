@@ -3382,6 +3382,8 @@ ${bundle.userCss || ''}
               <label class="so-tgl full"><input type="checkbox" id="cAcoustic" ${cfg.enableAcousticFx !== false ? 'checked' : ''}/>🔊 霜月奇械微交互音效（发条棘轮 / 风铃 / 八音盒）</label>
               <label class="so-tgl full"><input type="checkbox" id="cCodeFold" ${cfg.enableCodeFold !== false ? 'checked' : ''}/>📜 超长代码块智能折叠与一键复制条</label>
               <label class="so-tgl full"><input type="checkbox" id="cStartupSplash" ${cfg.enableStartupSplash !== false ? 'checked' : ''}/>🌙 启动时播放原神大活动风「霜月奇械」实画开屏</label>
+              <label class="so-tgl full"><input type="checkbox" id="cBuiltInMem" ${cfg.enableBuiltInMemory === true ? 'checked' : ''}/>🧠 启用主题内置 4 态永久记忆（用 agy-soul 时建议关闭）</label>
+              <label class="so-tgl full"><input type="checkbox" id="cBuiltInPersona" ${cfg.enableBuiltInPersonas === true ? 'checked' : ''}/>🎭 启用主题内置角色/决策模式切换（用 agy-soul 时建议关闭）</label>
             </div>
             <div class="so-btns" style="margin-top:6px;">
               <button class="so-btn" id="bPlaySplash">🎬 试播霜月奇械开屏</button>
@@ -3491,6 +3493,21 @@ ${bundle.userCss || ''}
       bindC('cAcoustic', 'enableAcousticFx');
       bindC('cCodeFold', 'enableCodeFold');
       bindC('cStartupSplash', 'enableStartupSplash');
+      const bindWbCompat = (id, key) => {
+        const el = studioShadow.getElementById(id);
+        if (!el) return;
+        el.onchange = (e) => {
+          const val = !!e.target.checked;
+          cfg[key] = val;
+          persist();
+          try {
+            if (ipc && ipc.invoke) void ipc.invoke('shaoou:wb-save-state', { [key]: val });
+            window.dispatchEvent(new CustomEvent('shaoou:wb-compat-changed', { detail: { [key]: val } }));
+          } catch {}
+        };
+      };
+      bindWbCompat('cBuiltInMem', 'enableBuiltInMemory');
+      bindWbCompat('cBuiltInPersona', 'enableBuiltInPersonas');
       bindC('cFocus', 'focusMode');
       click('bPlaySplash', () => {
         if (typeof window.__shaoOuPlaySplash === 'function') {
@@ -4177,7 +4194,7 @@ ${bundle.userCss || ''}
 
     function reportStatus(dark) {
       void ipc.invoke('shaoou:report-status', {
-        engine: 'shaoou-v9.9.0-prism-flagship',
+        engine: 'shaoou-v9.10.0-prism-flagship',
         loadedAt: new Date().toISOString(),
         dark,
         colorMode: cfg.colorMode,

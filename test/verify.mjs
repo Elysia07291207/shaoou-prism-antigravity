@@ -76,19 +76,21 @@ test('All 4 real-artist Muse circular animated WebPs exist & have valid RIFF/WEB
   }
 });
 
-test('Manifest (plugin.json) & default config.json are valid JSON with v9.9 metadata', () => {
+test('Manifest (plugin.json) & default config.json are valid JSON with v9.10 metadata', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin', 'plugin.json'), 'utf8'));
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'config.json'), 'utf8'));
   const pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'theme-pack.json'), 'utf8'));
-  assert.equal(pkg.version, '9.9.0');
-  assert.equal(plugin.version, '9.9.0');
+  assert.equal(pkg.version, '9.10.0');
+  assert.equal(plugin.version, '9.10.0');
   assert.equal(pack.schema, 'shaoou-prism-pack/1');
   assert.ok(cfg.wallpaperOpacity >= 0.8 && cfg.wallpaperOpacity <= 1.0);
   assert.equal(cfg.enableDesktopNotifications, true);
   assert.equal(cfg.enableAcousticFx, true);
   assert.equal(cfg.enableCodeFold, true);
   assert.equal(cfg.enableStartupSplash, true);
+  assert.equal(cfg.enableBuiltInMemory, false);
+  assert.equal(cfg.enableBuiltInPersonas, false);
 });
 
 await test('Genshin-event ShaoOu Boot Splash (fatuiSplash.js & fatuiCinemaSplash.js) has zero Λ icon and preserves controls/CSP', async () => {
@@ -247,11 +249,13 @@ await test('Permanent Memory Vault survives updates, creates rolling backup, and
   const realConvId = '11111111-2222-3333-4444-555555555555';
   const subConvId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
   try {
-    // 1. Save manual pinned memory + verify rolling backup & native rules sync
+    // 1. Save manual pinned memory + verify rolling backup & native rules sync (when built-in memory is explicitly enabled)
     saveWorkbenchState(null, {
+      enableBuiltInMemory: true,
       memories: [{ id: 'm_manual', text: '永不丢失的用户核心偏好', tag: '偏好', pinned: true, createdAt: '2026-12-26T00:00:00Z' }],
     }, { overrideDir: vaultDir, rulesDirOverride: rulesDir });
     saveWorkbenchState(null, {
+      enableBuiltInMemory: true,
       memories: [
         { id: 'm_manual', text: '永不丢失的用户核心偏好', tag: '偏好', pinned: true, createdAt: '2026-12-26T00:00:00Z' },
         { id: 'm_proj', text: 'ShaoOu Prism 项目规范', tag: '项目', pinned: false, createdAt: '2026-12-26T01:00:00Z' },
@@ -385,6 +389,42 @@ await test('Live turn workflow trace (parseLiveTurnTrace) preserves cumulative s
     assert.ok(tr.actions[1].durationSec >= 3.5);
   } finally {
     try { fs.unlinkSync(tmpFile); } catch {}
+  }
+});
+
+await test('External plugin compatibility (agy-soul): disabled built-in memory & personas emit zero conflicting rules', async () => {
+  const os = await import('node:os');
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const { saveWorkbenchState } = req(path.join(ROOT, 'patch', 'fatuiWorkbenchMain.js'));
+  const tmpRoot = path.join(os.tmpdir(), `shaoou-compat-test-${Date.now()}`);
+  const vaultDir = path.join(tmpRoot, 'vault');
+  const rulesDir = path.join(tmpRoot, 'rules');
+  try {
+    // 1. Disabled (default for agy-soul compatibility): ZERO persona prompt & ZERO memory section in shaoou-workbench.md
+    saveWorkbenchState(null, {
+      enableBuiltInMemory: false,
+      enableBuiltInPersonas: false,
+      activePersona: 'shaoou',
+      memories: [{ id: 'm_test', text: '不应该在关闭时注入的记忆', tag: '偏好', pinned: true }],
+    }, { overrideDir: vaultDir, rulesDirOverride: rulesDir });
+    const mdOff = fs.readFileSync(path.join(rulesDir, 'shaoou-workbench.md'), 'utf8');
+    assert.ok(!mdOff.includes('## Active Mode'), 'Active Mode leaked when enableBuiltInPersonas=false');
+    assert.ok(!mdOff.includes('Persistent Long-Term Memory'), 'Memory leaked when enableBuiltInMemory=false');
+    assert.ok(!mdOff.includes('不应该在关闭时注入的记忆'), 'Memory text leaked when enableBuiltInMemory=false');
+    assert.ok(mdOff.includes('## User Rules'), 'Independent Qoder engineering User Rules should stay intact');
+
+    // 2. Re-enabled: both persona & memory sections appear cleanly
+    saveWorkbenchState(null, {
+      enableBuiltInMemory: true,
+      enableBuiltInPersonas: true,
+    }, { overrideDir: vaultDir, rulesDirOverride: rulesDir });
+    const mdOn = fs.readFileSync(path.join(rulesDir, 'shaoou-workbench.md'), 'utf8');
+    assert.ok(mdOn.includes('## Active Mode'), 'Active Mode missing when enableBuiltInPersonas=true');
+    assert.ok(mdOn.includes('Persistent Long-Term Memory'), 'Memory missing when enableBuiltInMemory=true');
+    assert.ok(mdOn.includes('不应该在关闭时注入的记忆'), 'Memory entry missing when re-enabled');
+  } finally {
+    try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch {}
   }
 });
 

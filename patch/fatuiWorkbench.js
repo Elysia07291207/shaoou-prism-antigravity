@@ -51,6 +51,9 @@
 
     let wbState = {
       storageDir: '',
+      agySoulDetected: false,
+      enableBuiltInMemory: false,
+      enableBuiltInPersonas: false,
       workspaceDir: '',
       recentWorkspaces: [],
       activePersona: 'default',
@@ -181,6 +184,7 @@
     }
 
     function maybeTriggerAutoDigest(reason) {
+      if (wbState.enableBuiltInMemory !== true) return;
       if (!wbState.autoDigestEnabled || wbState.autoDigestMode === 'manual') return;
       const now = Date.now();
       const today = getLocalTodayKey();
@@ -2441,7 +2445,7 @@
         { k: '终端 命令 模板 terminal', icon: ICONS.term, title: '快捷终端 & Prompt 模板库', run: () => openTab('term') },
         { k: '目录 导航 导出 markdown', icon: ICONS.chat, title: '长对话目录跳转 & Markdown 导出', run: () => openTab('chat') },
         { k: '钉住 右侧 pin dock', icon: ICONS.pin, title: wbState.dockPinned ? '取消钉住右侧工作台' : '钉住右侧工作台（不挡对话）', run: () => void saveState({ dockPinned: !wbState.dockPinned }, false) },
-        { k: '记忆 开关 memory', icon: ICONS.brain, title: wbState.memoryEnabled ? '关闭长期记忆' : '开启长期记忆', run: () => void saveState({ memoryEnabled: !wbState.memoryEnabled }) },
+        ...(wbState.enableBuiltInMemory === true ? [{ k: '记忆 开关 memory', icon: ICONS.brain, title: wbState.memoryEnabled ? '关闭长期记忆' : '开启长期记忆', run: () => void saveState({ memoryEnabled: !wbState.memoryEnabled }) }] : []),
         { k: '换壁纸 每日 refresh wallpaper', icon: ICONS.prism, title: '立即抓取 5 张全新纯少偶壁纸', run: async () => {
           wbToast('正在抓取 5 张全新纯少偶壁纸...');
           const r = await ipc.invoke('shaoou:refresh-daily-slides');
@@ -2456,13 +2460,15 @@
         { k: 'boost 深度', icon: ICONS.prism, title: '插入 /boost 深度思考', run: () => injectToComposer('/boost ', false) },
         { k: 'compact 压缩', icon: ICONS.term, title: '执行 /compact 压缩上下文', run: () => triggerNativeCompact() },
       ];
-      for (const p of (wbState.personas || [])) {
-        cmds.push({
-          k: `角色 切换 persona ${p.name} ${p.id}`,
-          icon: p.icon || '🎭',
-          title: `切换角色：${p.name}`,
-          run: () => { void saveState({ activePersona: p.id }); wbToast(`已切换角色：${p.name}`); },
-        });
+      if (wbState.enableBuiltInPersonas === true) {
+        for (const p of (wbState.personas || [])) {
+          cmds.push({
+            k: `角色 切换 persona ${p.name} ${p.id}`,
+            icon: p.icon || '🎭',
+            title: `切换角色：${p.name}`,
+            run: () => { void saveState({ activePersona: p.id }); wbToast(`已切换角色：${p.name}`); },
+          });
+        }
       }
       for (const s of (hanaData.skills || [])) {
         cmds.push({
@@ -2904,7 +2910,20 @@
           ? `上次扫描：${String(wbState.autoDigestLastRun).replace('T', ' ').slice(0, 16)}`
           : '尚未扫描，点击右侧即可立即检测';
         const modeVal = wbState.autoDigestMode || 'daily';
+        const builtInMemOn = wbState.enableBuiltInMemory === true;
+        const builtInPersonaOn = wbState.enableBuiltInPersonas === true;
         body.innerHTML = `
+          <div class="wb-note" style="margin-bottom:8px;flex-direction:column;align-items:stretch;gap:6px;border-color:rgba(143,217,247,.38);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span class="wb-sec-t" style="margin:0;">🔌 外置插件兼容开关（防冲突）</span>
+              <span style="font-size:10.5px;opacity:.8;">${wbState.agySoulDetected ? '已检测到 agy-soul' : '按需自由切换'}</span>
+            </div>
+            <label class="wb-chk" style="font-size:11.5px;"><input type="checkbox" id="cCompatPersona" ${builtInPersonaOn ? 'checked' : ''}/>启用主题内置角色 / 决策模式切换</label>
+            <label class="wb-chk" style="font-size:11.5px;"><input type="checkbox" id="cCompatMemory" ${builtInMemOn ? 'checked' : ''}/>启用主题内置 4 态永久记忆与自动汇总</label>
+            <div style="font-size:10.5px;opacity:.76;line-height:1.45;">关闭后自动让位于 <code>agy-soul</code> 等外置插件（清空对应 Rules 注入、休眠后台扫描、隐藏输入框多余按钮；下方 Qoder 工程规范仍可独立使用）。</div>
+          </div>
+
+          ${builtInPersonaOn ? `
           <div class="wb-sec-t">角色卡 / 模式（切换实时写入原生 Rules）</div>
           <div class="wb-pgrid">
             ${(wbState.personas || []).map((p) => `
@@ -2915,7 +2934,11 @@
             `).join('')}
           </div>
           ${curP.desc ? `<div class="wb-note"><span>${esc(curP.desc)}</span>${curP.prompt ? '<button class="wb-mini pri" id="bApplyPersonaNow">立即生效</button>' : ''}</div>` : ''}
+          ` : `
+          <div class="wb-note" style="margin-bottom:6px;font-size:11px;opacity:.82;">🎭 主题内置角色/决策模式已关闭（当前由外部插件接管，勾选上方开关可随时启用）。</div>
+          `}
 
+          ${builtInMemOn ? `
           <div class="wb-note" style="margin-top:8px;align-items:center;justify-content:space-between;gap:6px;">
             <span style="font-size:11px;line-height:1.4;">🛡️ 永久记忆库：<code>~/.gemini/antigravity/shaoou-memory</code><br/>更新主题/反重力永不丢失 · 已实时同步原生 Rules</span>
             <button class="wb-mini" id="bOpenMemDir" title="在资源管理器打开永久记忆库目录">📂 目录</button>
@@ -2998,8 +3021,14 @@
             `).join('') || '<div class="wb-empty">当前分类暂无记忆条目</div>'}
           </div>
           <button class="wb-btn full" id="bExtractMem">✦ 让 AI 提炼本轮对话核心记忆</button>
+          ` : `
+          <div class="wb-note" style="margin-bottom:6px;align-items:center;justify-content:space-between;gap:6px;font-size:11px;opacity:.84;">
+            <span>🧠 主题内置 4 态永久记忆已休眠（历史数据安全保留于本地目录，不向 Rules 注入）。</span>
+            <button class="wb-mini" id="bOpenMemDir" title="查看本地备份目录">📂 目录</button>
+          </div>
+          `}
 
-          <div class="wb-sec-t" style="margin-top:10px;">Qoder 项目规范 Rules（勾选即全局生效）</div>
+          <div class="wb-sec-t" style="margin-top:10px;">Qoder 项目规范 Rules（独立生效，不干扰外置记忆）</div>
           <div class="wb-list tiny">
             ${(wbState.rules || []).map((r, i) => `
               <label class="wb-row" style="cursor:pointer;">
@@ -3013,6 +3042,20 @@
             <button class="wb-btn" id="bRuleAdd">+ 添加</button>
           </div>
         `;
+        const cCompP = shadow.getElementById('cCompatPersona');
+        if (cCompP) cCompP.onchange = (e) => {
+          const val = !!e.target.checked;
+          void saveState({ enableBuiltInPersonas: val });
+          void ipc.invoke('shaoou:save-config', { enableBuiltInPersonas: val }).catch(() => {});
+          wbToast(val ? '🎭 已启用主题内置角色/决策模式' : '🎭 已关闭内置角色模式，让位于外置插件');
+        };
+        const cCompM = shadow.getElementById('cCompatMemory');
+        if (cCompM) cCompM.onchange = (e) => {
+          const val = !!e.target.checked;
+          void saveState({ enableBuiltInMemory: val });
+          void ipc.invoke('shaoou:save-config', { enableBuiltInMemory: val }).catch(() => {});
+          wbToast(val ? '🧠 已启用主题内置 4 态永久记忆' : '🧠 已关闭内置记忆系统，后台扫描已休眠');
+        };
         shadow.querySelectorAll('[data-pid]').forEach((b) => {
           b.onclick = () => {
             const pid = b.getAttribute('data-pid');
@@ -3027,7 +3070,8 @@
         };
         const openDirBtn = shadow.getElementById('bOpenMemDir');
         if (openDirBtn) openDirBtn.onclick = () => { void ipc.invoke('shaoou:wb-memory-open-dir'); };
-        shadow.getElementById('cMemOn').onchange = (e) => void saveState({ memoryEnabled: !!e.target.checked });
+        const memOnEl = shadow.getElementById('cMemOn');
+        if (memOnEl) memOnEl.onchange = (e) => void saveState({ memoryEnabled: !!e.target.checked });
         const autoDigChk = shadow.getElementById('cAutoDigest');
         if (autoDigChk) autoDigChk.onchange = (e) => {
           const on = !!e.target.checked;
@@ -3078,7 +3122,8 @@
         shadow.querySelectorAll('[data-mfilter]').forEach((b) => {
           b.onclick = () => { memFilter = b.getAttribute('data-mfilter') || 'all'; renderTabContent(); };
         });
-        shadow.getElementById('bMemAdd').onclick = () => {
+        const bMemAddEl = shadow.getElementById('bMemAdd');
+        if (bMemAddEl) bMemAddEl.onclick = () => {
           const inp = shadow.getElementById('iMemAdd');
           const txt = inp ? inp.value.trim() : '';
           if (!txt) return;
@@ -3107,7 +3152,8 @@
             });
           };
         });
-        shadow.getElementById('bExtractMem').onclick = () => {
+        const bExtMemEl = shadow.getElementById('bExtractMem');
+        if (bExtMemEl) bExtMemEl.onclick = () => {
           if (injectToComposer('请从我们刚才的对话里提炼 3 条最值得跨会话长期记住的偏好或关键事实，用简洁要点列出，方便我存入记忆库。', true) && !wbState.dockPinned) closeDrawer();
         };
         shadow.querySelectorAll('[data-rtgl]').forEach((el) => {
@@ -3446,7 +3492,12 @@
     // === Native Left Sidebar Integration (Directly Below 自动化 / 插件!) ===
     function getTabBadge(tabId) {
       if (tabId === 'git' && gitInfo.isRepo && gitInfo.files.length > 0) return { text: String(gitInfo.files.length), hot: true };
-      if (tabId === 'brain') return { text: wbState.memoryEnabled ? '开' : '关', hot: false };
+      if (tabId === 'brain') {
+        if (wbState.enableBuiltInMemory !== true && wbState.enableBuiltInPersonas !== true) {
+          return { text: '让位', hot: false };
+        }
+        return { text: (wbState.enableBuiltInMemory === true && wbState.memoryEnabled) ? '开' : '关', hot: false };
+      }
       if (tabId === 'hana' && hanaData.skills.length > 0) return { text: String(hanaData.skills.length), hot: false };
       if (tabId === 'quest') {
         const pending = (wbState.tasks || []).filter((t) => !t.done).length;
@@ -4252,8 +4303,8 @@
         const showDraft = savedDraftText && savedDraftText.length >= 6;
         const m = computeContextMetrics();
         bar.innerHTML = `
-          <button type="button" class="so-mb-pill" data-mb="persona" title="点击切换少偶角色模式，右键打开角色面板">${ICONS.brain}<span>${esc(p.name)}</span></button>
-          <button type="button" class="so-mb-pill${wbState.memoryEnabled ? ' on' : ''}" data-mb="mem" title="一键开关长期记忆"><span>◇ 记忆${wbState.memoryEnabled ? '开' : '关'}</span></button>
+          ${wbState.enableBuiltInPersonas === true ? `<button type="button" class="so-mb-pill" data-mb="persona" title="点击切换少偶角色模式，右键打开角色面板">${ICONS.brain}<span>${esc(p.name)}</span></button>` : ''}
+          ${wbState.enableBuiltInMemory === true ? `<button type="button" class="so-mb-pill${wbState.memoryEnabled ? ' on' : ''}" data-mb="mem" title="一键开关长期记忆"><span>◇ 记忆${wbState.memoryEnabled ? '开' : '关'}</span></button>` : ''}
           <button type="button" class="so-mb-pill ico" data-mb="files" title="工作区文件树">${ICONS.files}</button>
           <button type="button" class="so-mb-pill ico" data-mb="board" title="小黑板便签">${ICONS.board}</button>
           <button type="button" class="so-mb-pill ico" data-mb="hana" title="本地小花技能库">${ICONS.hana}</button>
@@ -4407,6 +4458,14 @@
           });
         }
       } catch {}
+
+      window.addEventListener('shaoou:wb-compat-changed', (ev) => {
+        const d = (ev && ev.detail) || {};
+        wbState = Object.assign({}, wbState, d);
+        syncLeftSidebarNav();
+        syncComposerMicroBar();
+        if (drawerOpen && activeTab === 'brain') renderTabContent();
+      });
 
       window.addEventListener('focus', () => {
         updateDocTitleBadge('');

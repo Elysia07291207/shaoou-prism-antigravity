@@ -731,7 +731,7 @@ function runCli(argv) {
       } catch {}
       if (!synced) {
         fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
-        const mems = st.memoryEnabled !== false ? (st.memories || []) : [];
+        const mems = (st.enableBuiltInMemory === true && st.memoryEnabled !== false) ? (st.memories || []) : [];
         const lines = ['# ShaoOu Workbench Active Persona, Memory & Rules', '', '> Synced by memory-lifecycle CLI.', ''];
         const manual = mems.filter((m) => !m.autoDigest || m.pinned);
         const recent = mems.filter((m) => m.autoDigest && !m.pinned && (m.lifecycle === 'active' || m.lifecycle === 'idle' || m.lifecycle === 'pending_ai_compress')).slice(0, 8);

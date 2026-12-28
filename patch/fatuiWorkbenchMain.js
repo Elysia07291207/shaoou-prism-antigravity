@@ -182,6 +182,14 @@ function writeJsonSafe(filePath, data) {
   }
 }
 
+function detectAgySoulPlugin() {
+  try {
+    return fs.existsSync(path.join(os.homedir(), '.gemini', 'config', 'plugins', 'agy-soul'));
+  } catch {
+    return false;
+  }
+}
+
 function loadWorkbenchState(getThemeRoot, overrideDir) {
   const dir = getWorkbenchDir(getThemeRoot, overrideDir);
   const statePath = path.join(dir, 'state.json');
@@ -190,8 +198,12 @@ function loadWorkbenchState(getThemeRoot, overrideDir) {
   if (!st || typeof st !== 'object') {
     st = readJsonSafe(bakPath, {}) || {};
   }
+  const agySoulDetected = detectAgySoulPlugin();
   return {
     storageDir: dir,
+    agySoulDetected,
+    enableBuiltInMemory: typeof st.enableBuiltInMemory === 'boolean' ? st.enableBuiltInMemory : false,
+    enableBuiltInPersonas: typeof st.enableBuiltInPersonas === 'boolean' ? st.enableBuiltInPersonas : false,
     workspaceDir: (typeof st.workspaceDir === 'string' && st.workspaceDir && fs.existsSync(st.workspaceDir)) ? st.workspaceDir : DEFAULT_WORKSPACE,
     recentWorkspaces: Array.isArray(st.recentWorkspaces) && st.recentWorkspaces.length ? st.recentWorkspaces : [DEFAULT_WORKSPACE],
     activePersona: typeof st.activePersona === 'string' ? st.activePersona : 'default',
@@ -224,14 +236,16 @@ function syncNativeRulesFile(state, rulesDirOverride) {
   try {
     const rDir = rulesDirOverride || PLUGIN_RULES_DIR;
     fs.mkdirSync(rDir, { recursive: true });
-    const persona = (state.personas || []).find((p) => p.id === state.activePersona) || DEFAULT_PERSONAS[0];
+    const personasOn = state.enableBuiltInPersonas === true;
+    const memoryOn = state.enableBuiltInMemory === true && state.memoryEnabled !== false;
+    const persona = personasOn ? ((state.personas || []).find((p) => p.id === state.activePersona) || DEFAULT_PERSONAS[0]) : null;
     const activeRules = (state.rules || []).filter((r) => r.enabled);
-    const activeMems = state.memoryEnabled ? (state.memories || []) : [];
+    const activeMems = memoryOn ? (state.memories || []) : [];
 
     const lines = [
-      '# ShaoOu Workbench Active Persona, Memory & Rules',
+      '# ShaoOu Workbench Rules',
       '',
-      '> Managed live by 少偶 · 霜月全能工作台 v9.7. Stored permanently in ~/.gemini/antigravity/shaoou-memory/ (survives theme & app updates).',
+      `> Managed live by ShaoOu Workbench v9.10 (builtInPersonas=${personasOn ? 'on' : 'off'}, builtInMemory=${memoryOn ? 'on' : 'off'}).`,
       '',
     ];
     if (persona && persona.prompt) {
@@ -756,6 +770,9 @@ function registerWorkbenchIpc(getThemeRoot) {
       const today = localDateKey();
       const force = !!opts.force;
       if (!force) {
+        if (cur.enableBuiltInMemory !== true) {
+          return { ok: true, skipped: true, reason: 'built_in_memory_disabled', stats: memoryLifecycle.countLifecycleStats(cur.memories), state: cur };
+        }
         if (!cur.autoDigestEnabled || cur.autoDigestMode === 'manual') {
           return { ok: true, skipped: true, reason: 'disabled', stats: memoryLifecycle.countLifecycleStats(cur.memories), state: cur };
         }

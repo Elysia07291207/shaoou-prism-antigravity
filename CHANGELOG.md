@@ -1,5 +1,10 @@
 # Changelog
 
+## v9.10.0 (2026-12-28) — External Persona/Memory Plugin Compatibility (`agy-soul`) & Opt-In Switches
+- **Opt-In Built-In Memory & Persona Switches (`shaoou-theme/config.json` + `patch/fatuiTheme.js` + `patch/fatuiWorkbenchMain.js`)**: Added explicit `enableBuiltInMemory` and `enableBuiltInPersonas` toggles (both default `false` so the full 4-state AI memory lifecycle & 6 persona modes stay packaged inside the theme while yielding cleanly to external persona/memory plugins such as `agy-soul`).
+- **Dual Synchronized UI Entry Points (`patch/fatuiPreload.js` + `patch/fatuiWorkbench.js`)**: Added linked checkboxes in both the **Studio Drawer** and the **Workbench `角色与记忆` tab** with live `agy-soul` plugin detection (`detectAgySoulPlugin()`).
+- **Zero-Conflict Yielding Behavior**: When disabled, `shaoou-workbench.md` strips all `## Active Mode` and memory sections (retaining only independent Qoder engineering `User Rules`), background 4-state scanning sleeps with zero disk I/O, composer micro-bar hides redundant persona/memory pills, and the sidebar badge displays `让位`.
+
 ## v9.9.0 (2026-12-26) — Dynamic Island Live Workflow Timeline (Plan A) & Smart Content-Aware Code Spotlight
 - **Dynamic Island Dropdown · Live Workflow Timeline (`patch/fatuiWorkbenchMain.js` + `patch/fatuiWorkbench.js`)**: Solves Antigravity's single-line status overwrite problem! Adds read-only `<2ms` turn-trace IPC (`shaoou:wb-live-trace`) reading the current conversation's live `transcript.jsonl` from the latest `USER_INPUT`, automatically expanding below the Dynamic Island while AI works with:
   - Live progress bar & `update_steps` checklist badges (`✓` / `◉` / `○`) + current phase focus;

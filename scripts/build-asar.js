@@ -236,7 +236,7 @@ try {
     path.join(outDir, 'build-meta.json'),
     JSON.stringify({
       version: builtVer,
-      engine: 'shaoou-v9.9.0-prism-flagship',
+      engine: 'shaoou-v9.10.0-prism-flagship',
       localized: cnApplied,
       sizeBytes: fs.statSync(outAsar).size,
       builtAt: new Date().toISOString(),
