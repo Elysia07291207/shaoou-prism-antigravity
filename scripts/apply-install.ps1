@@ -101,6 +101,9 @@ if ($RestoreOriginal) {
     Stop-AntigravityAndWait
     Say "正在还原官方原版 app.asar..." Cyan
     Replace-AsarAtomically $BackupAsar
+    $unpackedIco = Join-Path $Resources 'app.asar.unpacked\icon.ico'
+    $unpackedBak = Join-Path $Resources 'app.asar.unpacked\icon.ico.bak'
+    if (Test-Path $unpackedBak) { Copy-Item $unpackedBak $unpackedIco -Force }
     Say "已还原官方原版！" Green
     if (-not $NoRelaunch -and (Test-Path $ExePath)) { Start-Process $ExePath }
     exit 0
@@ -211,6 +214,24 @@ if (-not (Test-Path $BackupAsar)) {
 $verLabel = if ($liveInfo -and $liveInfo.version) { "v$($liveInfo.version)" } else { "当前版本" }
 Say "正在部署 $verLabel 深度中文汉化 +「少偶 · 霜月奇械」v3.1 全界面重构..." Cyan
 Replace-AsarAtomically $BuiltAsar
+
+# Apply custom ShaoOu Antigravity icon to app.asar.unpacked & Start Menu shortcut (with clean backup)
+$customIco = Join-Path $ThemeDst 'assets\app-icon.ico'
+if (Test-Path $customIco) {
+    $unpackedIco = Join-Path $Resources 'app.asar.unpacked\icon.ico'
+    $unpackedBak = Join-Path $Resources 'app.asar.unpacked\icon.ico.bak'
+    try {
+        if ((Test-Path $unpackedIco) -and (-not (Test-Path $unpackedBak))) { Copy-Item $unpackedIco $unpackedBak -Force }
+        if (Test-Path (Split-Path -Parent $unpackedIco)) { Copy-Item $customIco $unpackedIco -Force }
+        $startLnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Antigravity.lnk'
+        if (Test-Path $startLnk) {
+            $ws = New-Object -ComObject WScript.Shell
+            $sc = $ws.CreateShortcut($startLnk)
+            $sc.IconLocation = "$customIco,0"
+            $sc.Save()
+        }
+    } catch {}
+}
 
 Say "安装成功！即将重新启动 Antigravity..." Green
 if (-not $NoRelaunch -and (Test-Path $ExePath)) {

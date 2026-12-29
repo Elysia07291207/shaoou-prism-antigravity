@@ -1,42 +1,42 @@
 [
   {
-    "file": "01_daily_12833585.jpg",
-    "caption": "「双人 · shi qi lu lu」",
+    "file": "01_daily_12630900.jpg",
+    "caption": "「双人 · flowerrain 11」",
     "position": "center 24%",
-    "glow": "rgba(65, 184, 214, 0.36)",
-    "border": "#41B8D6",
-    "sourceId": 12833585
+    "glow": "rgba(194, 140, 172, 0.36)",
+    "border": "#C28CAC",
+    "sourceId": 12630900
   },
   {
-    "file": "02_daily_12839595.jpg",
-    "caption": "「双人 · maidcode1023」",
+    "file": "02_daily_12827606.jpg",
+    "caption": "「双人 · sinsei 0」",
     "position": "center 24%",
-    "glow": "rgba(194, 72, 91, 0.36)",
-    "border": "#C2485B",
-    "sourceId": 12839595
+    "glow": "rgba(194, 70, 54, 0.36)",
+    "border": "#C24636",
+    "sourceId": 12827606
   },
   {
-    "file": "03_daily_12828958.jpg",
-    "caption": "「双人 · hu0hu」",
+    "file": "03_daily_12712456.jpg",
+    "caption": "「双人 · setsu (qjsj1993aa)」",
     "position": "center 24%",
-    "glow": "rgba(194, 61, 131, 0.36)",
-    "border": "#C23D83",
-    "sourceId": 12828958
+    "glow": "rgba(194, 65, 81, 0.36)",
+    "border": "#C24151",
+    "sourceId": 12712456
   },
   {
-    "file": "04_daily_12504781.jpg",
-    "caption": "「少女单人 · yomiyuarts」",
+    "file": "04_daily_12429506.jpg",
+    "caption": "「少女单人 · mcniconico17」",
     "position": "center 24%",
-    "glow": "rgba(194, 105, 175, 0.36)",
-    "border": "#C269AF",
-    "sourceId": 12504781
+    "glow": "rgba(194, 59, 163, 0.36)",
+    "border": "#C23BA3",
+    "sourceId": 12429506
   },
   {
-    "file": "05_daily_12452798.jpg",
-    "caption": "「木偶单人 · cahangonn」",
+    "file": "05_daily_12834125.jpg",
+    "caption": "「木偶单人 · xiaoxing xiangbaba」",
     "position": "center 24%",
-    "glow": "rgba(194, 56, 64, 0.36)",
-    "border": "#C23840",
-    "sourceId": 12452798
+    "glow": "rgba(194, 175, 54, 0.36)",
+    "border": "#C2AF36",
+    "sourceId": 12834125
   }
 ]

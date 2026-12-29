@@ -874,6 +874,14 @@ function registerFatuiWindow(hubContents) {
     if (hubContents && typeof hubContents.send === 'function') {
       trackedContents.add(hubContents);
       hubContents.once?.('destroyed', () => { trackedContents.delete(hubContents); });
+      try {
+        const win = BrowserWindow.fromWebContents(hubContents);
+        const root = getThemeRoot();
+        const customIco = root ? path.join(root, 'assets', 'app-icon.ico') : '';
+        if (win && customIco && fs.existsSync(customIco) && typeof win.setIcon === 'function') {
+          win.setIcon(customIco);
+        }
+      } catch {}
     }
   } catch {}
 }
