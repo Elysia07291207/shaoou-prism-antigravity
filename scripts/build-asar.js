@@ -68,7 +68,7 @@ function findAsarCli() {
   }
   // Auto-bootstrap @electron/asar via npx cache if missing
   console.log('[ShaoOuBuild] Bootstrapping @electron/asar CLI via npx...');
-  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['--yes', '@electron/asar@3.2.18', '--version'], { stdio: 'inherit' });
+  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['--yes', '@electron/asar@3.2.18', '--version'], { stdio: 'inherit', shell: process.platform === 'win32' });
   if (fs.existsSync(npmCacheNpx)) {
     for (const dir of fs.readdirSync(npmCacheNpx)) {
       const candidate = path.join(npmCacheNpx, dir, 'node_modules', '@electron', 'asar', 'bin', 'asar.js');

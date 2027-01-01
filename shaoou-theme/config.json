@@ -28,6 +28,7 @@
   "enableAcousticFx": true,
   "enableCodeFold": true,
   "enableStartupSplash": true,
+  "enable3dDepth": true,
   "enableBuiltInMemory": false,
   "enableBuiltInPersonas": false,
   "activePackName": "少偶 · 霜月奇械",

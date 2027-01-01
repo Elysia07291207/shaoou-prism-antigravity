@@ -24,7 +24,7 @@ async function test(name, fn) {
   }
 }
 
-console.log('\n✦ Running ShaoOu Prism v9.6 Release Verification Suite...\n');
+console.log('\n✦ Running ShaoOu Prism v10.0 Release Verification Suite...\n');
 
 test('All JS patch & script files pass strict Node syntax check', () => {
   const files = [
@@ -76,19 +76,20 @@ test('All 4 real-artist Muse circular animated WebPs exist & have valid RIFF/WEB
   }
 });
 
-test('Manifest (plugin.json) & default config.json are valid JSON with v9.10 metadata', () => {
+test('Manifest (plugin.json) & default config.json are valid JSON with v10.0 metadata', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin', 'plugin.json'), 'utf8'));
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'config.json'), 'utf8'));
   const pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaoou-theme', 'theme-pack.json'), 'utf8'));
-  assert.equal(pkg.version, '9.10.0');
-  assert.equal(plugin.version, '9.10.0');
+  assert.equal(pkg.version, '10.0.0');
+  assert.equal(plugin.version, '10.0.0');
   assert.equal(pack.schema, 'shaoou-prism-pack/1');
   assert.ok(cfg.wallpaperOpacity >= 0.8 && cfg.wallpaperOpacity <= 1.0);
   assert.equal(cfg.enableDesktopNotifications, true);
   assert.equal(cfg.enableAcousticFx, true);
   assert.equal(cfg.enableCodeFold, true);
   assert.equal(cfg.enableStartupSplash, true);
+  assert.equal(cfg.enable3dDepth, true);
   assert.equal(cfg.enableBuiltInMemory, false);
   assert.equal(cfg.enableBuiltInPersonas, false);
 });
@@ -425,6 +426,94 @@ await test('External plugin compatibility (agy-soul): disabled built-in memory &
     assert.ok(mdOn.includes('不应该在关闭时注入的记忆'), 'Memory entry missing when re-enabled');
   } finally {
     try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch {}
+  }
+});
+
+await test('v9.11 Original 5-Layer 3D Horology Studio, Brushed-Brass Escapement Dial, Silk Plumes & Mechanical Studs are wired cleanly', () => {
+  const pre = fs.readFileSync(path.join(ROOT, 'patch', 'fatuiPreload.js'), 'utf8');
+  const wb = fs.readFileSync(path.join(ROOT, 'patch', 'fatuiWorkbench.js'), 'utf8');
+  assert.ok(pre.includes('so-deck-3d') && pre.includes('so-dial-rail') && pre.includes('so-p-wings') && pre.includes('so-grain'), '5-layer 3D spatial deck, brass dial, silk plumes, or mineral grain missing');
+  assert.ok(pre.includes('so-tgl-cap') && pre.includes('so-tgl-knob') && pre.includes('enable3dDepth'), 'Mechanical brass toggles or 3D depth toggle missing in Studio');
+  assert.ok(pre.includes('soDeckUnfurl') && pre.includes('soDeckCollapse') && pre.includes('stopStudio3d'), 'Pocket-watch orb 3D collapse/unfurl or RAF cleanup missing');
+  assert.ok(wb.includes('wb-horology-crest') && wb.includes('appearance: none'), 'Workbench horology crest or satin-brass toggle CSS missing');
+});
+
+await test('v10.0 Topbar Twilight-Purple Veil, 9-Layer Paper-Cut Composer (Zero Ripples), Fluid-Wing Dynamic Island & Voice Sensing', async () => {
+  const pre = fs.readFileSync(path.join(ROOT, 'patch', 'fatuiPreload.js'), 'utf8');
+  const wb = fs.readFileSync(path.join(ROOT, 'patch', 'fatuiWorkbench.js'), 'utf8');
+  const wbm = fs.readFileSync(path.join(ROOT, 'patch', 'fatuiWorkbenchMain.js'), 'utf8');
+  // Topbar & right-side artifact tab bar twilight-purple veil
+  assert.ok(pre.includes('.so-topbar-veil') && pre.includes('[data-side-panel-strip]') && pre.includes('rgba(112, 82, 182, 0.78)'), 'Topbar/tab-strip twilight-purple contrast veil missing');
+  // 1:1 Collector's 9-Sheet Paper-Cut Pop-Up Book composer + dual live clockwork canvases + zero click ripples
+  assert.ok(pre.includes('so-diorama-back') && pre.includes('so-diorama-front') && pre.includes('soPbGrandOperaClip') && pre.includes('so-pb-deep-clock') && pre.includes('drawPrimaryRoseClock') && pre.includes('so-pb-lantern'), '1:1 9-sheet Collector Paper-Cut Pop-Up Book composer or live clockwork canvases missing');
+  assert.ok(!pre.includes("className = 'so-opt-ripple'"), 'Click ripple spawner should be removed in v10.0');
+  // Fluid-wing Dynamic Island outer shell preserving original animations + voice waveform + live SMTC music bars
+  assert.ok(wb.includes('wb-hud-wings') && wb.includes('wb-voice-wave') && wb.includes('wb-music-bars') && wb.includes('wbMuseImg'), 'Fluid-wing Dynamic Island shell, voice wave, music bars, or original Muse WebP missing');
+  assert.ok(wbm.includes('checkWindowsMicActiveAsync') && wbm.includes('shaoou:wb-mic-status') && wbm.includes('shaoou:wb-media-status'), 'Windows microphone or SMTC media IPC missing');
+  assert.ok(!wb.includes('[data-testid="agent-thinking"], .animate-spin'), 'False-positive .animate-spin must be removed from AI busy timer');
+  // Unit-check Windows mic registry parser (active WeType vs stopped Sogou)
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const { parseWindowsMicRegOutput } = req(path.join(ROOT, 'patch', 'fatuiWorkbenchMain.js'));
+  const sampleStopped = [
+    'HKEY_CURRENT_USER\\...\\NonPackaged\\C:#Program Files#SogouInput#sogou_voice_assistant.exe',
+    '    LastUsedTimeStart    REG_QWORD    0x1dd06b7d74843a8',
+    '    LastUsedTimeStop    REG_QWORD    0x1dd06b7da42dde4',
+  ].join('\r\n');
+  assert.equal(parseWindowsMicRegOutput(sampleStopped).active, false);
+  const sampleActive = [
+    'HKEY_CURRENT_USER\\...\\NonPackaged\\C:#Program Files#Tencent#WeType#2.1.2.12#wetype_voice.exe',
+    '    LastUsedTimeStart    REG_QWORD    0x1dd570b82afdadb',
+    '    LastUsedTimeStop    REG_QWORD    0x0',
+  ].join('\r\n');
+  const actMic = parseWindowsMicRegOutput(sampleActive);
+  assert.equal(actMic.active, true);
+  assert.equal(actMic.label, '微信输入法');
+  // Modular sidebar: enlarged glowing crystal triangle, max-5 glowing diamonds, (N) overflow, vault tab
+  assert.ok(pre.includes('so-wb-tuck-tri') && pre.includes('so-wb-gem-dot') && pre.includes('so-wb-overflow-num'), 'Sidebar glowing triangle or 5-diamond overflow CSS missing');
+  assert.ok(wb.includes("activeTab === 'vault'") && wb.includes('so-wb-overflow-num') && !wb.includes('收纳小三角'), 'Sidebar vault tab or clean zero-text triangle shelf missing');
+});
+
+await test('v10.0 Real Antigravity Plugin Provenance Scanner classifies Official Market, Builtin, and Community accurately', async () => {
+  const os = await import('node:os');
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const { scanInstalledPlugins } = req(path.join(ROOT, 'patch', 'fatuiWorkbenchMain.js'));
+  const tmpHome = path.join(os.tmpdir(), `shaoou-plugin-scan-${Date.now()}`);
+  try {
+    const cfgDir = path.join(tmpHome, '.gemini', 'config');
+    const pluginsDir = path.join(cfgDir, 'plugins');
+    const builtinDir = path.join(tmpHome, '.gemini', 'antigravity', 'builtin', 'plugins');
+    const skillsDir = path.join(tmpHome, '.agents', 'skills');
+    fs.mkdirSync(path.join(pluginsDir, 'github'), { recursive: true });
+    fs.mkdirSync(path.join(pluginsDir, 'context7'), { recursive: true });
+    fs.mkdirSync(path.join(pluginsDir, 'agy-soul'), { recursive: true });
+    fs.mkdirSync(path.join(builtinDir, 'swarm'), { recursive: true });
+    fs.mkdirSync(path.join(skillsDir, 'bili-cli'), { recursive: true });
+
+    fs.writeFileSync(path.join(cfgDir, 'config.json'), JSON.stringify({
+      plugins: {
+        github: { enabled: true, installedFrom: { marketplace: 'antigravity-plugins-official', plugin: 'github' } },
+        context7: { enabled: true, installedFrom: { marketplace: 'antigravity-plugins-partners', plugin: 'context7' } },
+        'agy-soul': { enabled: true },
+      },
+    }), 'utf8');
+    fs.writeFileSync(path.join(pluginsDir, 'github', 'plugin.json'), JSON.stringify({ name: 'github', displayName: 'GitHub', version: '1.0.0' }), 'utf8');
+    fs.writeFileSync(path.join(pluginsDir, 'context7', 'plugin.json'), JSON.stringify({ name: 'context7', displayName: 'Context7', version: '2.0.0' }), 'utf8');
+    fs.writeFileSync(path.join(pluginsDir, 'agy-soul', 'plugin.json'), JSON.stringify({ name: 'agy-soul', displayName: 'Agy Soul', version: '0.5.0' }), 'utf8');
+    fs.writeFileSync(path.join(builtinDir, 'swarm', 'plugin.json'), JSON.stringify({ name: 'swarm', displayName: 'Swarm' }), 'utf8');
+    fs.writeFileSync(path.join(skillsDir, 'bili-cli', 'SKILL.md'), '---\nname: bili-cli\ndescription: Bilibili CLI\n---\n', 'utf8');
+
+    const res = scanInstalledPlugins({ homeDir: tmpHome });
+    const byId = new Map(res.plugins.map((p) => [p.id, p]));
+    assert.equal(byId.get('ext:github')?.cat, 'market', 'antigravity-plugins-official should classify as market');
+    assert.equal(byId.get('ext:github')?.tag, '官方市场');
+    assert.equal(byId.get('ext:context7')?.cat, 'market', 'antigravity-plugins-partners should classify as market');
+    assert.equal(byId.get('builtin:swarm')?.cat, 'builtin', 'builtin/plugins should classify as builtin');
+    assert.equal(byId.get('ext:agy-soul')?.cat, 'community', 'Unlisted local plugin should classify as community');
+    assert.equal(byId.get('skill:bili-cli')?.cat, 'community', 'User ~/.agents/skills entry should classify as community');
+  } finally {
+    try { fs.rmSync(tmpHome, { recursive: true, force: true }); } catch {}
   }
 });
 

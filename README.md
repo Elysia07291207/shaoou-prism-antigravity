@@ -1,13 +1,13 @@
-# ✦ ShaoOu Prism · 少偶霜月奇械 (v9.10 Flagship)
+# ✦ ShaoOu Prism · 少偶霜月奇械 (v10.0 Collector's Edition)
 
-> **Character-Native Optical UI, Real-Artist Animated Muse Island with Live Workflow Timeline, Content-Aware Dual-Harbinger Code Spotlight, Opt-In Update-Proof 4-State AI Memory Vault (agy-soul Compatible), Web Audio Acoustic FX, Dual-Layer Windows Notification Center & Self-Healing Workbench Suite for Google Antigravity Desktop.**
+> **9-Sheet Collector's Paper-Cut Pop-Up Book Composer, Sculpted Twin-Wing Dynamic Island (Live Voice Input, Windows SMTC Music & Workflow Timeline), Twilight-Purple Contrast Topbar, Gilded 4-Corner Opera Chat Output Cards, Modular Drag-and-Drop Plugin Sidebar (`官方市场 / 内置 / 民间插件`), Opt-In 4-State AI Memory Vault (`agy-soul` Compatible) & Self-Healing Workbench Suite for Google Antigravity Desktop.**
 >
 > 专为 **Google Antigravity 桌面端（Windows `v2.43.x+`）** 打造的「原神 · 少女哥伦比娅 × 木偶桑多涅」角色原生级光学美化与全能工作台套件（开放 `theme-pack.json` 皮肤包协议）。
 
-![Version](https://img.shields.io/badge/version-9.10.0-ff8ec7)
+![Version](https://img.shields.io/badge/version-10.0.0-ff8ec7)
 ![Antigravity](https://img.shields.io/badge/Antigravity-v2.43.x+-8fd9f7)
 ![License](https://img.shields.io/badge/license-MIT-dfc289)
-![Tests](https://img.shields.io/badge/tests-15%2F15%20passing-4ade80)
+![Tests](https://img.shields.io/badge/tests-18%2F18%20passing-4ade80)
 
 <p align="center">
   <img src="docs/demo-preview.webp" alt="ShaoOu Prism v9.6 Live Motion Showcase" width="880" />

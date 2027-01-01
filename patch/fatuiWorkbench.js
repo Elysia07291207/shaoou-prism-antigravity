@@ -71,7 +71,22 @@
       snippets: [],
       showTopHud: true,
       dockPinned: false,
+      sidebarOrder: [],
+      sidebarTucked: [],
+      sidebarDetached: [],
+      customPlugins: [],
     };
+
+    let installedPlugins = [];
+    let sidebarTuckOpen = false;
+    let vaultCatFilter = 'all';
+    let micVoiceActive = false;
+    let micVoiceLabel = '';
+    let lastMicProbeAt = 0;
+    let mediaNowPlaying = null;
+    let lastMediaProbeAt = 0;
+    let busyLastSeenAt = 0;
+    let lastHudConvSig = '';
 
     let host = null;
     let shadow = null;
@@ -582,6 +597,7 @@
       if (tabId === 'hana' && !hanaData.loaded) void loadHanaData();
       if (tabId === 'brain') void reloadWbStateQuietly();
       if (tabId === 'git') void loadGit();
+      if (tabId === 'vault') void loadInstalledPlugins();
     }
 
     function closeDrawer() {
@@ -619,20 +635,80 @@
           pointer-events: none; z-index: 27; -webkit-app-region: no-drag;
         }
         .wb-hud-wrap.hidden { display: none; }
+        /* v10.0 灵动岛双席羽翼雕花外壳（实色珐琅衬底 + 少女冰羽与木偶金械双翼 + 顶部星冠，100% 保留原画师动图与全部内部动画） */
+        .wb-hud-shell {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 4px 0;
+          pointer-events: none;
+        }
+        .wb-hud-wings {
+          position: absolute;
+          left: 50%; top: 50%;
+          width: calc(100% + 196px);
+          min-width: 446px;
+          height: 76px;
+          transform: translate(-50%, -50%);
+          pointer-events: none;
+          z-index: 0;
+          filter: drop-shadow(0 6px 14px rgba(10, 4, 30, 0.72));
+          opacity: ${dark ? '0.98' : '0.88'};
+        }
         .wb-hud {
           position: relative;
+          z-index: 1;
           display: inline-flex; align-items: center; gap: 10px;
-          height: 46px; padding: 0 16px 0 10px;
-          border-radius: 999px; border: 1.5px solid ${gold};
+          height: 46px; padding: 0 18px 0 10px;
+          border-radius: 999px;
+          border: 1.5px solid ${dark ? 'rgba(255, 232, 194, 0.84)' : gold};
           background: ${warm
-            ? 'linear-gradient(135deg, rgba(30, 26, 31, 0.94) 0%, rgba(24, 21, 26, 0.92) 54%, rgba(44, 26, 34, 0.94) 100%)'
+            ? 'linear-gradient(135deg, rgba(44, 30, 46, 0.95) 0%, rgba(34, 24, 38, 0.94) 54%, rgba(56, 30, 44, 0.95) 100%)'
             : (dark
-              ? 'linear-gradient(135deg, rgba(16, 23, 46, 0.94) 0%, rgba(12, 17, 34, 0.92) 54%, rgba(36, 20, 35, 0.94) 100%)'
-              : 'linear-gradient(135deg, rgba(254, 252, 248, 0.97) 0%, rgba(248, 243, 234, 0.95) 100%)')};
-          backdrop-filter: blur(22px) saturate(155%);
-          box-shadow: 0 10px 30px rgba(0,0,0,${dark ? '0.52' : '0.14'}), 0 0 22px ${dark ? 'rgba(238, 130, 171, 0.20)' : 'rgba(190, 62, 104, 0.09)'}, inset 0 1px 0 rgba(255,255,255,0.22);
+              ? 'linear-gradient(135deg, rgba(46, 30, 92, 0.94) 0%, rgba(68, 42, 118, 0.92) 50%, rgba(54, 30, 88, 0.94) 100%)'
+              : 'linear-gradient(135deg, rgba(246, 240, 255, 0.97) 0%, rgba(254, 244, 250, 0.96) 100%)')};
+          backdrop-filter: blur(22px) saturate(160%);
+          box-shadow:
+            0 10px 30px rgba(10, 4, 28, ${dark ? '0.62' : '0.16'}),
+            0 0 28px ${dark ? 'rgba(184, 152, 255, 0.34)' : 'rgba(154, 108, 212, 0.16)'},
+            inset 0 1.4px 0 rgba(255, 248, 240, 0.44),
+            inset 0 -1px 0 rgba(180, 240, 255, 0.24);
           pointer-events: auto; cursor: pointer; user-select: none;
           transition: height 260ms cubic-bezier(0.22, 1.32, 0.36, 1), padding 260ms ease, border-color 220ms ease, box-shadow 260ms ease;
+        }
+        .wb-voice-wave {
+          display: inline-flex; align-items: center; gap: 2.5px; height: 14px;
+        }
+        .wb-voice-wave span {
+          display: block; width: 2.4px; border-radius: 99px;
+          background: linear-gradient(180deg, #b8f2ff, #ffb4da);
+          animation: wbVoiceFloat 0.92s ease-in-out infinite;
+        }
+        .wb-voice-wave span:nth-child(1) { height: 5px; animation-delay: 0s; }
+        .wb-voice-wave span:nth-child(2) { height: 11px; animation-delay: 0.14s; }
+        .wb-voice-wave span:nth-child(3) { height: 14px; animation-delay: 0.28s; }
+        .wb-voice-wave span:nth-child(4) { height: 9px; animation-delay: 0.42s; }
+        .wb-voice-wave span:nth-child(5) { height: 6px; animation-delay: 0.56s; }
+        @keyframes wbVoiceFloat {
+          0%, 100% { transform: translateY(1.5px) scaleY(0.48); opacity: 0.72; }
+          50%      { transform: translateY(-1.5px) scaleY(1.06); opacity: 1; }
+        }
+        .wb-music-bars {
+          display: inline-flex; align-items: flex-end; gap: 2px; height: 13px;
+        }
+        .wb-music-bars span {
+          display: block; width: 2.3px; border-radius: 99px;
+          background: linear-gradient(180deg, #ffefd0, #ffb4da);
+          animation: wbMusicBeat 0.74s ease-in-out infinite;
+        }
+        .wb-music-bars span:nth-child(1) { height: 7px; animation-delay: 0s; }
+        .wb-music-bars span:nth-child(2) { height: 13px; animation-delay: 0.16s; }
+        .wb-music-bars span:nth-child(3) { height: 9px; animation-delay: 0.32s; }
+        .wb-music-bars span:nth-child(4) { height: 12px; animation-delay: 0.48s; }
+        @keyframes wbMusicBeat {
+          0%, 100% { transform: scaleY(0.36); opacity: 0.76; }
+          50%      { transform: scaleY(1); opacity: 1; }
         }
         .wb-hud.idle {
           height: 40px; padding: 0 14px 0 9px;
@@ -869,26 +945,41 @@
         .so-svg-ico { display: inline-block; vertical-align: middle; flex-shrink: 0; }
         .wb-dtab { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 
-        /* 2. 右侧可钉住 & 可拖拽调宽琉璃工作台面板 */
+        /* 2. 右侧可钉住 & 可拖拽调宽矿晶工作台面板（零塑料感拉丝黄铜 × 霜羽精工） */
         .wb-drawer {
           position: fixed; top: 46px; right: 12px; bottom: 56px; width: ${dockWidth}px; max-width: calc(100vw - 48px);
           display: none; flex-direction: column;
-          border-radius: 18px; border: 1.5px solid ${gold};
+          border-radius: 18px 16px 18px 18px;
+          border: 1px solid ${dark ? 'rgba(214, 190, 144, 0.36)' : 'rgba(156, 126, 76, 0.38)'};
           background: ${bg}; color: ${fg};
-          backdrop-filter: blur(24px) saturate(150%);
-          box-shadow: 0 20px 52px rgba(0,0,0,${dark ? '0.62' : '0.16'}), inset 0 1px 0 rgba(255,255,255,0.18);
+          backdrop-filter: blur(26px) saturate(132%);
+          box-shadow:
+            0 24px 58px rgba(2, 4, 12, ${dark ? '0.74' : '0.16'}),
+            inset 0 1px 0 rgba(246, 236, 214, ${dark ? '0.16' : '0.72'}),
+            inset 0 -1px 0 rgba(136, 184, 218, 0.10);
           pointer-events: auto; z-index: 30; overflow: hidden;
         }
         .wb-resizer {
           position: absolute; left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 40;
           background: transparent; transition: background 150ms ease;
         }
-        .wb-resizer:hover { background: ${dark ? 'rgba(226, 196, 138, 0.35)' : 'rgba(163, 120, 48, 0.25)'}; }
+        .wb-resizer:hover { background: ${dark ? 'rgba(214, 190, 144, 0.32)' : 'rgba(163, 120, 48, 0.25)'}; }
         .wb-drawer.open { display: flex; animation: wbDrawerSlide 320ms cubic-bezier(0.22, 1.32, 0.36, 1); }
         .wb-drawer.pinned { top: 42px; right: 6px; bottom: 52px; border-radius: 14px; box-shadow: -6px 0 28px rgba(0,0,0,${dark ? '0.42' : '0.10'}); }
-        .wb-dhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 12px 8px; border-bottom: 1px solid ${rim}; }
-        .wb-dtitle { font-size: 13px; font-weight: 700; color: ${gold}; letter-spacing: 0.05em; }
-        .wb-dacts { display: inline-flex; align-items: center; gap: 5px; }
+        .wb-dhead {
+          position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+          padding: 11px 12px 9px; border-bottom: 1px solid ${rim}; overflow: hidden;
+        }
+        .wb-horology-crest {
+          position: absolute; left: -4px; top: -10px; width: 148px; height: 58px;
+          pointer-events: none; opacity: ${dark ? '0.30' : '0.20'}; z-index: 0;
+        }
+        .wb-dtitle {
+          position: relative; z-index: 1;
+          font-family: 'Cormorant Garamond', 'Georgia', 'STSong', 'Songti SC', 'Noto Serif SC', serif;
+          font-size: 14.5px; font-weight: 700; font-style: italic; color: ${gold}; letter-spacing: 0.05em;
+        }
+        .wb-dacts { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px; }
         .wb-dtabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 7px 10px 6px; border-bottom: 1px solid ${rim}; }
         .wb-dtab {
           padding: 5px 2px; border-radius: 8px; font-size: 11px; font-weight: 600;
@@ -932,7 +1023,10 @@
         .wb-mini.on, .wb-mini.pri { background: linear-gradient(135deg, ${rose}, ${gold}); color: #140D18; border-color: transparent; font-weight: 700; }
         .wb-pill { font-size: 11px; padding: 3px 8px; border-radius: 99px; border: 1px solid ${rim}; background: ${card}; color: ${gold}; }
         .wb-path { font-size: 10.5px; color: ${muted}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-        .wb-sec-t { font-size: 11px; font-weight: 700; color: ${gold}; margin: 7px 0 5px; letter-spacing: 0.04em; }
+        .wb-sec-t {
+          font-family: 'Cormorant Garamond', 'Georgia', 'STSong', 'Songti SC', 'Noto Serif SC', serif;
+          font-size: 12px; font-weight: 700; font-style: italic; color: ${gold}; margin: 7px 0 5px; letter-spacing: 0.05em;
+        }
         .wb-list { display: flex; flex-direction: column; gap: 3px; }
         .wb-list.short { max-height: 220px; overflow-y: auto; }
         .wb-list.tiny { max-height: 145px; overflow-y: auto; }
@@ -970,8 +1064,38 @@
         .wb-pico { font-size: 16px; }
         .wb-pname { font-size: 10.5px; }
         .wb-note { font-size: 11px; color: ${muted}; padding: 6px 8px; border-radius: 8px; border: 1px dashed ${rim}; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-        .wb-chk { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer; }
-        .wb-chk input { accent-color: ${rose}; }
+        .wb-chk { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; cursor: pointer; user-select: none; }
+        .wb-chk input[type="checkbox"],
+        .wb-row-main input[type="checkbox"] {
+          appearance: none; -webkit-appearance: none;
+          position: relative; width: 34px; height: 17px; flex-shrink: 0; margin: 0;
+          border-radius: 999px; cursor: pointer; vertical-align: middle;
+          background: ${dark ? 'linear-gradient(180deg, #090F22, #131E3E)' : 'linear-gradient(180deg, #D5DCE8, #C6D0E0)'};
+          border: 1px solid ${dark ? 'rgba(156, 200, 236, 0.34)' : 'rgba(124, 140, 166, 0.42)'};
+          box-shadow: inset 0 2px 4px rgba(0,0,0,${dark ? '0.72' : '0.18'});
+          transition: background 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+        }
+        .wb-chk input[type="checkbox"]::before,
+        .wb-row-main input[type="checkbox"]::before {
+          content: ''; position: absolute; top: 1.5px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+          background: radial-gradient(circle at 38% 36%, #EAF6FF 0%, #9CC7E6 48%, #547A9E 100%);
+          border: 1px solid rgba(212, 230, 246, 0.78);
+          box-shadow: 0 2px 4px rgba(0, 0, 0, ${dark ? '0.62' : '0.24'}), 0 0 5px rgba(142, 212, 250, 0.28);
+          transition: transform 240ms cubic-bezier(0.22, 1.32, 0.36, 1), background 220ms ease, box-shadow 220ms ease;
+        }
+        .wb-chk input[type="checkbox"]:checked,
+        .wb-row-main input[type="checkbox"]:checked {
+          background: ${dark ? 'linear-gradient(90deg, rgba(46, 28, 48, 0.96), rgba(86, 56, 58, 0.94), rgba(120, 88, 56, 0.96))' : 'linear-gradient(90deg, #C8A2B2, #CFA97E)'};
+          border-color: ${dark ? 'rgba(242, 216, 162, 0.74)' : 'rgba(156, 114, 52, 0.72)'};
+          box-shadow: inset 0 2px 4px rgba(0,0,0,${dark ? '0.58' : '0.18'}), 0 0 10px rgba(238, 174, 152, 0.26);
+        }
+        .wb-chk input[type="checkbox"]:checked::before,
+        .wb-row-main input[type="checkbox"]:checked::before {
+          transform: translateX(16px);
+          background: radial-gradient(circle at 38% 34%, #FFFBF0 0%, #F5D69E 44%, #DE9EB6 84%, #A87E48 100%);
+          border-color: #F6E6C2;
+          box-shadow: 0 2px 5px rgba(0, 0, 0, ${dark ? '0.62' : '0.24'}), 0 0 10px rgba(246, 214, 148, 0.60), 0 0 14px rgba(242, 152, 192, 0.32);
+        }
         .wb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .wb-chip { padding: 5px 9px; border-radius: 99px; font-size: 11px; border: 1px solid ${rim}; background: ${card}; color: ${fg}; cursor: pointer; }
         .wb-chip:hover, .wb-chip.on { border-color: ${gold}; color: ${gold}; background: ${dark ? 'rgba(238,130,171,0.18)' : 'rgba(190,62,104,0.12)'}; }
@@ -1348,6 +1472,38 @@
       shadow.innerHTML = `
         <style id="wbStyle">${buildShellCss()}</style>
         <div class="wb-hud-wrap" id="wbHudWrap">
+          <div class="wb-hud-shell">
+            <svg class="wb-hud-wings" viewBox="0 0 560 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="wbWingFillL" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#3a2868" stop-opacity="0.92"/>
+                  <stop offset="62%" stop-color="#583c96" stop-opacity="0.94"/>
+                  <stop offset="100%" stop-color="#764ca8" stop-opacity="0.92"/>
+                </linearGradient>
+                <linearGradient id="wbWingFillR" x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#4c2c66" stop-opacity="0.92"/>
+                  <stop offset="62%" stop-color="#683b84" stop-opacity="0.94"/>
+                  <stop offset="100%" stop-color="#52368e" stop-opacity="0.92"/>
+                </linearGradient>
+                <linearGradient id="wbWingL" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#b8f4ff" stop-opacity="0.25"/><stop offset="45%" stop-color="#b8f4ff" stop-opacity="0.98"/><stop offset="100%" stop-color="#ffb8d9" stop-opacity="0.98"/></linearGradient>
+                <linearGradient id="wbWingR" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#ffb8d9" stop-opacity="0.98"/><stop offset="55%" stop-color="#ffeac4" stop-opacity="0.98"/><stop offset="100%" stop-color="#ffeac4" stop-opacity="0.25"/></linearGradient>
+              </defs>
+              <!-- Columbina Left Multi-Feather Sculpted Seraph Wing -->
+              <path d="M 136,36 C 102,12 50,10 12,26 C 46,32 76,36 116,44 Z" fill="url(#wbWingFillL)" stroke="url(#wbWingL)" stroke-width="1.6"/>
+              <path d="M 134,46 C 98,32 58,34 26,46 C 58,48 88,50 122,54 Z" fill="url(#wbWingFillL)" stroke="url(#wbWingL)" stroke-width="1.35"/>
+              <path d="M 140,56 C 108,52 78,56 54,66 C 84,64 110,62 142,62 Z" fill="rgba(46,30,86,0.88)" stroke="rgba(255,192,226,0.86)" stroke-width="1.2"/>
+              <!-- Sandrone Right Sculpted Filigree & Brass Mechanical Wing -->
+              <path d="M 424,36 C 458,12 510,10 548,26 C 514,32 484,36 444,44 Z" fill="url(#wbWingFillR)" stroke="url(#wbWingR)" stroke-width="1.6"/>
+              <path d="M 426,46 C 462,32 502,34 534,46 C 502,48 472,50 438,54 Z" fill="url(#wbWingFillR)" stroke="url(#wbWingR)" stroke-width="1.35"/>
+              <path d="M 420,56 C 452,52 482,56 506,66 C 476,64 450,62 418,62 Z" fill="rgba(56,30,80,0.88)" stroke="rgba(255,232,188,0.86)" stroke-width="1.2"/>
+              <circle cx="448" cy="42" r="9.5" fill="none" stroke="#ffeac2" stroke-width="1.3" stroke-dasharray="3 2.5"/>
+              <!-- Top Vaulted Filigree Ribbon & Radiant Star Crown -->
+              <path d="M 88,26 C 148,8 214,6 280,10 C 346,6 412,8 472,26" fill="none" stroke="url(#wbWingL)" stroke-width="1.35" opacity="0.92"/>
+              <path d="M 118,64 C 194,74 366,74 442,64" fill="none" stroke="url(#wbWingR)" stroke-width="1.25" opacity="0.92"/>
+              <polygon points="280,0 283,7.2 290,9 283,10.8 280,18 277,10.8 270,9 277,7.2" fill="#fffaf2"/>
+              <circle cx="264" cy="10" r="1.8" fill="#b8f4ff"/>
+              <circle cx="296" cy="10" r="1.8" fill="#ffb8d9"/>
+            </svg>
           <div class="wb-hud idle" id="wbHud" title="少偶 · 霜月奇械 画师动图灵动岛（点击圆框贴贴，悬停查看其他会话）">
             <span class="wb-muse-ring" id="wbMuseRing">
               <span class="wb-muse-inner">
@@ -1367,6 +1523,7 @@
               <span class="wb-notif-badge" id="hNotifBadge">0</span>
             </button>
             <button type="button" class="wb-muse-cmd" id="hCmd" title="超级命令盘 (Ctrl+Shift+K)">⌘K</button>
+          </div>
           </div>
           <div class="wb-muse-pop" id="wbMusePop"></div>
           <div class="wb-trace-pop" id="wbTracePop">
@@ -1435,7 +1592,13 @@
         <div class="wb-drawer" id="wbDrawer">
           <div class="wb-resizer" id="wbResizer" title="拖拽左边缘自由调整工作台宽度 (340–580px)"></div>
           <div class="wb-dhead">
-            <span class="wb-dtitle">✦ 少偶 · 霜月工作台 v8.2</span>
+            <svg class="wb-horology-crest" viewBox="0 0 148 58" fill="none" aria-hidden="true">
+              <circle cx="30" cy="28" r="20" stroke="#CBB07E" stroke-width="0.85" stroke-dasharray="1.8 3.2" opacity="0.82"/>
+              <circle cx="30" cy="28" r="14" stroke="#93BCD8" stroke-width="0.65" opacity="0.65"/>
+              <path d="M18 46 C44 20, 82 14, 140 20" stroke="#DCEEFB" stroke-width="0.75" opacity="0.62"/>
+              <path d="M24 50 C52 28, 90 22, 144 28" stroke="#CBB07E" stroke-width="0.7" stroke-dasharray="4 4" opacity="0.65"/>
+            </svg>
+            <span class="wb-dtitle">✦ 少偶 · 霜羽奇械工作台 v9.11</span>
             <span class="wb-dacts">
               <button class="wb-mini" id="bPinDock" title="钉住右侧面板（推开正文不遮挡）">${ICONS.pin} 钉住</button>
               <button class="wb-mini" id="bCmdOpen" title="Ctrl+Shift+K">⌘K</button>
@@ -1966,6 +2129,17 @@
       const hasRecentDone = recentDoneConv && Date.now() < recentDoneConv.until;
 
       hud.classList.remove('idle', 'done');
+      const formatDurCompact = (sec) => {
+        const s = Number(sec || 0);
+        if (!Number.isFinite(s) || s <= 0) return '';
+        if (s >= 60) {
+          const m = Math.floor(s / 60);
+          const rem = Math.round(s % 60);
+          return rem > 0 ? `${m}m ${rem}s` : `${m}m`;
+        }
+        return `${s.toFixed(1)}s`;
+      };
+
       if (workingOthers.length > 0) {
         museMood = 'other_work';
         const lead = workingOthers[0];
@@ -1987,9 +2161,14 @@
         subEl.innerHTML = `<span>✦ 少偶猫猫贴贴报喜 · 点击验收</span>`;
       } else if (aiBusyNow) {
         museMood = 'self_think';
-        const secStr = aiThinkStartedAt ? `${((Date.now() - aiThinkStartedAt) / 1000).toFixed(1)}s` : '';
+        const startRef = (traceData && traceData.isRunning && traceData.turnStartedAt && Math.abs(Date.now() - traceData.turnStartedAt) < 3600000)
+          ? traceData.turnStartedAt
+          : aiThinkStartedAt;
+        const secStr = startRef ? formatDurCompact((Date.now() - startRef) / 1000) : '';
         const actN = (traceData && traceData.totalActions) ? traceData.totalActions : 0;
-        const stepBadge = (traceData && traceData.totalSteps > 0) ? ` ${traceData.doneSteps}/${traceData.totalSteps}步` : (actN > 0 ? ` ${actN}步` : '');
+        const stepBadge = (traceData && traceData.totalSteps > 0)
+          ? ` ${traceData.doneSteps}/${traceData.totalSteps}步`
+          : (actN > 0 ? ` ${actN}步` : '');
         titleEl.textContent = (traceData && traceData.focus) ? traceData.focus : '当前会话 · 深度推演中';
         tagEl.style.display = 'inline-flex';
         tagEl.className = 'wb-muse-tag think';
@@ -1998,16 +2177,39 @@
         const lastAct = traceData && traceData.actions && traceData.actions[traceData.actions.length - 1];
         const liveLine = lastAct ? `${lastAct.icon} ${lastAct.verb}：${lastAct.label}` : '少偶正在凝思推演 · 点击展开完整步骤轨';
         subEl.innerHTML = `<span class="wb-eq"><span></span><span></span><span></span><span></span></span><span>${esc(liveLine)}</span>`;
+      } else if (micVoiceActive) {
+        museMood = 'self_think';
+        titleEl.textContent = '语音输入聆听中…';
+        tagEl.style.display = 'inline-flex';
+        tagEl.className = 'wb-muse-tag';
+        tagEl.textContent = '语音';
+        subEl.style.display = 'flex';
+        const srcHint = micVoiceLabel ? `${esc(micVoiceLabel)} · 正在收音` : '麦克风已开启 · 实时语音输入';
+        subEl.innerHTML = `<span class="wb-voice-wave"><span></span><span></span><span></span><span></span><span></span></span><span>${srcHint}</span>`;
+      } else if (mediaNowPlaying && mediaNowPlaying.playing) {
+        museMood = 'idle';
+        const songTitle = mediaNowPlaying.title || '音乐播放中';
+        const artistTxt = mediaNowPlaying.artist ? `${esc(mediaNowPlaying.artist)} · 正在播放` : '系统音乐播放中';
+        titleEl.textContent = `♪ ${songTitle}`;
+        tagEl.style.display = 'inline-flex';
+        tagEl.className = 'wb-muse-tag done';
+        tagEl.textContent = '播放中';
+        subEl.style.display = 'flex';
+        subEl.innerHTML = `<span class="wb-music-bars"><span></span><span></span><span></span><span></span></span><span>${artistTxt}</span>`;
       } else {
         museMood = 'idle';
         hud.classList.add('idle');
-        const actN = (traceData && traceData.totalActions) ? traceData.totalActions : 0;
-        if (lastThinkDurSec >= 1) {
-          titleEl.textContent = actN > 0
-            ? `✦ 少偶 · 上轮 ${actN} 步 · ${lastThinkDurSec.toFixed(1)}s`
-            : `✦ 少偶 · 上轮耗时 ${lastThinkDurSec.toFixed(1)}s`;
-        } else if (actN > 0 && traceData && traceData.turnElapsedSec) {
-          titleEl.textContent = `✦ 少偶 · 上轮 ${actN} 步 · ${traceData.turnElapsedSec}s`;
+        const stepN = (traceData && traceData.totalSteps > 0)
+          ? traceData.totalSteps
+          : ((traceData && traceData.totalActions) ? traceData.totalActions : 0);
+        const realDur = (traceData && traceData.turnElapsedSec >= 0.5)
+          ? traceData.turnElapsedSec
+          : (lastThinkDurSec >= 2 ? lastThinkDurSec : 0);
+        if (realDur > 0) {
+          const dStr = formatDurCompact(realDur);
+          titleEl.textContent = stepN > 0
+            ? `✦ 少偶 · 上轮 ${stepN} 步 · ${dStr}`
+            : `✦ 少偶 · 上轮耗时 ${dStr}`;
         } else {
           titleEl.textContent = '✦ 少偶 · 霜月奇械';
         }
@@ -2440,6 +2642,7 @@
         { k: '白板 便签 草稿 chalkboard notes', icon: ICONS.board, title: '打开小黑板便签 (Chalkboard)', run: () => openTab('board') },
         { k: '小花 hana 技能 角色 skills', icon: ICONS.hana, title: '浏览本地 HanaAgent / 小花技能库', run: () => openTab('hana') },
         { k: '角色 记忆 规则 persona memory rules', icon: ICONS.brain, title: '角色卡 / 双层长期记忆 / Rules', run: () => openTab('brain') },
+        { k: '插件 组装舱 市场 民间 vault plugins', icon: ICONS.prism, title: '打开奇械组装舱（官方市场 / 内置 / 民间插件）', run: () => openTab('vault') },
         { k: 'git diff 审查 提交 worktree', icon: ICONS.git, title: 'Git 审查台 & Worktree (Codex)', run: () => openTab('git') },
         { k: 'quest 规格 任务 待办 wiki', icon: ICONS.quest, title: 'Quest 规格任务 & 待办 & Repo Wiki', run: () => openTab('quest') },
         { k: '终端 命令 模板 terminal', icon: ICONS.term, title: '快捷终端 & Prompt 模板库', run: () => openTab('term') },
@@ -2700,6 +2903,94 @@
     function renderTabContent() {
       const body = shadow && shadow.getElementById('wbBody');
       if (!body) return;
+
+      if (activeTab === 'vault') {
+        const allItems = buildUnifiedSidebarItems();
+        const filtered = vaultCatFilter === 'all' ? allItems : allItems.filter((x) => x.cat === vaultCatFilter);
+        const detachedSet = new Set(wbState.sidebarDetached || []);
+        const tuckedSet = new Set(wbState.sidebarTucked || []);
+        body.innerHTML = `
+          <div class="wb-card" style="margin-bottom:10px;font-size:11px;line-height:1.55;">
+            <strong style="color:${detectDark() ? '#FAE8BE' : '#825B1B'};">✦ 奇械组装舱 · 真实插件自动溯源</strong><br/>
+            读取 <code>~/.gemini/config/config.json</code> 的 <code>installedFrom.marketplace</code> 自动区分<strong>官方市场</strong>，读取 <code>builtin/plugins</code> 与工作台原生项归为<strong>内置</strong>，其余本地插件与技能自动归为<strong>民间插件</strong>。
+          </div>
+          <div class="wb-seg" style="margin-bottom:10px;">
+            <button id="vCatAll" class="${vaultCatFilter === 'all' ? 'active' : ''}">全部 (${allItems.length})</button>
+            <button id="vCatBi" class="${vaultCatFilter === 'builtin' ? 'active' : ''}">内置 (${allItems.filter((x) => x.cat === 'builtin').length})</button>
+            <button id="vCatMk" class="${vaultCatFilter === 'market' ? 'active' : ''}">官方市场 (${allItems.filter((x) => x.cat === 'market').length})</button>
+            <button id="vCatCm" class="${vaultCatFilter === 'community' ? 'active' : ''}">民间插件 (${allItems.filter((x) => x.cat === 'community').length})</button>
+          </div>
+          <div class="wb-bar" style="margin-bottom:10px;">
+            <input class="wb-inp" id="iCustomPlug" placeholder="添加自定义本地插件或工具名称…" />
+            <button class="wb-btn pri" id="bAddCustomPlug">＋ 收纳</button>
+          </div>
+          <div class="wb-list" id="wbVaultList">
+            ${filtered.map((item) => {
+              const isDet = detachedSet.has(item.id);
+              const isTuck = tuckedSet.has(item.id);
+              const statusTxt = isDet ? '已拆离' : (isTuck ? '已折叠在三角区' : '主侧栏显示');
+              return `
+                <div class="wb-card" style="padding:9px 10px;margin-bottom:6px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+                    <strong style="font-size:12px;">${esc(item.label)}</strong>
+                    <span style="font-size:10px;opacity:0.86;">${esc(item.tag)} · ${statusTxt}</span>
+                  </div>
+                  <div style="font-size:10.8px;opacity:0.74;margin-bottom:7px;">${esc(item.desc || '')}</div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="wb-mini" data-vact="toggleMount" data-vid="${esc(item.id)}">${isDet ? '＋ 装配上侧栏' : '× 拆离侧栏'}</button>
+                    ${!isDet ? `<button type="button" class="wb-mini" data-vact="toggleTuck" data-vid="${esc(item.id)}">${isTuck ? '↑ 移回主栏' : '▸ 折叠收纳'}</button>` : ''}
+                    ${item.dirPath ? `<button type="button" class="wb-mini" data-vact="openDir" data-vid="${esc(item.id)}">📁 打开目录</button>` : ''}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        `;
+        shadow.getElementById('vCatAll').onclick = () => { vaultCatFilter = 'all'; renderTabContent(); };
+        shadow.getElementById('vCatBi').onclick = () => { vaultCatFilter = 'builtin'; renderTabContent(); };
+        shadow.getElementById('vCatMk').onclick = () => { vaultCatFilter = 'market'; renderTabContent(); };
+        shadow.getElementById('vCatCm').onclick = () => { vaultCatFilter = 'community'; renderTabContent(); };
+        const addBtn = shadow.getElementById('bAddCustomPlug');
+        if (addBtn) {
+          addBtn.onclick = async () => {
+            const inp = shadow.getElementById('iCustomPlug');
+            const name = inp ? inp.value.trim() : '';
+            if (!name) return;
+            const list = Array.isArray(wbState.customPlugins) ? wbState.customPlugins.slice() : [];
+            const id = `custom:${Date.now()}`;
+            list.unshift({ id, name, desc: '用户自定义本地民间插件入口' });
+            await saveStatePatch({ customPlugins: list });
+            syncLeftSidebarNav();
+            renderTabContent();
+            wbToast(`✦ 已收录本地插件「${name}」`);
+          };
+        }
+        body.querySelectorAll('[data-vact]').forEach((btn) => {
+          btn.onclick = async () => {
+            const act = btn.getAttribute('data-vact');
+            const vid = btn.getAttribute('data-vid');
+            const item = allItems.find((x) => x.id === vid);
+            if (!item) return;
+            if (act === 'openDir' && item.dirPath) {
+              void ipc.invoke('shaoou:wb-fs-open', item.dirPath);
+              return;
+            }
+            if (act === 'toggleMount') {
+              const det = new Set(wbState.sidebarDetached || []);
+              const tuck = new Set(wbState.sidebarTucked || []);
+              if (det.has(vid)) det.delete(vid);
+              else { det.add(vid); tuck.delete(vid); }
+              await saveStatePatch({ sidebarDetached: Array.from(det), sidebarTucked: Array.from(tuck) });
+              syncLeftSidebarNav(); renderTabContent();
+            } else if (act === 'toggleTuck') {
+              const tuck = new Set(wbState.sidebarTucked || []);
+              if (tuck.has(vid)) tuck.delete(vid); else tuck.add(vid);
+              await saveStatePatch({ sidebarTucked: Array.from(tuck) });
+              syncLeftSidebarNav(); renderTabContent();
+            }
+          };
+        });
+        return;
+      }
 
       if (activeTab === 'files') {
         if (fsPreview) {
@@ -3531,6 +3822,235 @@
       return null;
     }
 
+    async function loadInstalledPlugins() {
+      try {
+        const res = await ipc.invoke('shaoou:wb-plugins-list');
+        if (res && Array.isArray(res.plugins)) {
+          installedPlugins = res.plugins;
+          syncLeftSidebarNav();
+          if (drawerOpen && activeTab === 'vault') renderTabContent();
+        }
+      } catch {}
+    }
+
+    function buildUnifiedSidebarItems() {
+      const builtinItems = TABS.map((t) => ({
+        id: `tab:${t.id}`,
+        tabId: t.id,
+        label: t.sbLabel,
+        icon: t.icon,
+        cat: 'builtin',
+        tag: '内置',
+        desc: `少偶工作台内置模块 · ${t.sbLabel}`,
+        dirPath: '',
+      }));
+      const extItems = (installedPlugins || []).map((p) => ({
+        id: p.id,
+        tabId: null,
+        label: p.name,
+        icon: p.cat === 'market' ? ICONS.quest : (p.cat === 'builtin' ? ICONS.prism : ICONS.hana),
+        cat: p.cat,
+        tag: p.tag,
+        desc: p.description || '',
+        dirPath: p.dirPath || '',
+      }));
+      const customItems = (wbState.customPlugins || []).map((c) => ({
+        id: c.id,
+        tabId: null,
+        label: c.name,
+        icon: ICONS.prism,
+        cat: 'community',
+        tag: '民间插件',
+        desc: c.desc || '用户自定义本地扩展',
+        dirPath: c.dirPath || '',
+      }));
+
+      const all = [...builtinItems, ...extItems, ...customItems];
+      const order = Array.isArray(wbState.sidebarOrder) ? wbState.sidebarOrder : [];
+      if (order.length) {
+        const pos = new Map(order.map((id, i) => [id, i]));
+        all.sort((a, b) => {
+          const pa = pos.has(a.id) ? pos.get(a.id) : 9999;
+          const pb = pos.has(b.id) ? pos.get(b.id) : 9999;
+          return pa - pb;
+        });
+      }
+      return all;
+    }
+
+    const sbDrag = { pendingId: null, activeId: null, timer: null, startX: 0, startY: 0, overId: null, overPos: 'bot', overTuck: false };
+    let sbCtxTargetId = null;
+
+    function ensureSidebarOverlayNodes() {
+      let ctx = document.getElementById('shaoou-wb-ctx-menu');
+      if (!ctx) {
+        ctx = document.createElement('div');
+        ctx.id = 'shaoou-wb-ctx-menu';
+        ctx.className = 'so-wb-ctx-menu';
+        ctx.innerHTML = `
+          <div class="so-wb-ctx-head" id="soWbCtxTitle"></div>
+          <div class="so-wb-ctx-item" data-cact="tuck"><span>▸</span><span id="soWbCtxTuckLbl">折叠收纳进三角区</span></div>
+          <div class="so-wb-ctx-item" data-cact="pin"><span>↑</span><span>置顶到工作台首位</span></div>
+          <div class="so-wb-ctx-item" data-cact="open"><span>▶</span><span>立即打开</span></div>
+          <div class="so-wb-ctx-item danger" data-cact="detach"><span>✕</span><span>拆离侧栏（归还组装舱）</span></div>
+        `;
+        document.body.appendChild(ctx);
+        ctx.querySelectorAll('[data-cact]').forEach((row) => {
+          row.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const act = row.getAttribute('data-cact');
+            const id = sbCtxTargetId;
+            ctx.classList.remove('show');
+            if (!id) return;
+            const items = buildUnifiedSidebarItems();
+            const item = items.find((x) => x.id === id);
+            if (!item) return;
+            if (act === 'open') {
+              if (item.tabId) openTab(item.tabId);
+              else if (item.dirPath) void ipc.invoke('shaoou:wb-fs-open', item.dirPath);
+              else openTab('vault');
+            } else if (act === 'tuck') {
+              const tuck = new Set(wbState.sidebarTucked || []);
+              if (tuck.has(id)) tuck.delete(id); else tuck.add(id);
+              await saveStatePatch({ sidebarTucked: Array.from(tuck) });
+              syncLeftSidebarNav();
+            } else if (act === 'pin') {
+              const order = [id, ...items.map((x) => x.id).filter((x) => x !== id)];
+              const tuck = (wbState.sidebarTucked || []).filter((x) => x !== id);
+              await saveStatePatch({ sidebarOrder: order, sidebarTucked: tuck });
+              syncLeftSidebarNav();
+            } else if (act === 'detach') {
+              const det = new Set(wbState.sidebarDetached || []);
+              const tuck = new Set(wbState.sidebarTucked || []);
+              det.add(id); tuck.delete(id);
+              await saveStatePatch({ sidebarDetached: Array.from(det), sidebarTucked: Array.from(tuck) });
+              syncLeftSidebarNav();
+              wbToast(`已拆离「${item.label}」（可随时在奇械组装舱重新装配）`);
+            }
+          });
+        });
+        document.addEventListener('click', (e) => {
+          if (!e.target || !e.target.closest || !e.target.closest('#shaoou-wb-ctx-menu')) ctx.classList.remove('show');
+        });
+      }
+      let ghost = document.getElementById('shaoou-wb-drag-ghost');
+      if (!ghost) {
+        ghost = document.createElement('div');
+        ghost.id = 'shaoou-wb-drag-ghost';
+        ghost.className = 'so-wb-drag-ghost';
+        document.body.appendChild(ghost);
+      }
+      return { ctx, ghost };
+    }
+
+    function bindGlobalSidebarDragOnce() {
+      if (window.__shaoOuSbDragBound) return;
+      window.__shaoOuSbDragBound = true;
+      window.addEventListener('pointermove', (e) => {
+        if (sbDrag.pendingId && !sbDrag.activeId && Math.hypot(e.clientX - sbDrag.startX, e.clientY - sbDrag.startY) > 6) {
+          clearTimeout(sbDrag.timer);
+          startSbDrag(sbDrag.pendingId, e.clientX, e.clientY);
+        }
+        if (!sbDrag.activeId) return;
+        const { ghost } = ensureSidebarOverlayNodes();
+        ghost.style.left = `${e.clientX}px`;
+        ghost.style.top = `${e.clientY}px`;
+        document.querySelectorAll('#shaoou-wb-sidebar-nav .so-drag-top, #shaoou-wb-sidebar-nav .so-drag-bot').forEach((x) => x.classList.remove('so-drag-top', 'so-drag-bot'));
+        const tuckEl = document.getElementById('soWbTuckFolder');
+        if (tuckEl) tuckEl.classList.remove('drop-hover');
+        sbDrag.overId = null;
+        sbDrag.overTuck = false;
+
+        if (tuckEl) {
+          const r = tuckEl.getBoundingClientRect();
+          const hEl = document.getElementById('soWbTuckHead');
+          const hr = hEl ? hEl.getBoundingClientRect() : r;
+          if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+            if (!tuckEl.classList.contains('open') || e.clientY <= hr.bottom + 4) {
+              tuckEl.classList.add('drop-hover');
+              sbDrag.overTuck = true;
+              return;
+            }
+          }
+        }
+        const rows = document.querySelectorAll('#shaoou-wb-sidebar-nav .so-wb-sb-item[data-sbid]');
+        for (const row of rows) {
+          const r = row.getBoundingClientRect();
+          if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+            const tid = row.getAttribute('data-sbid');
+            if (tid === sbDrag.activeId) break;
+            sbDrag.overId = tid;
+            sbDrag.overPos = e.clientY < r.top + r.height / 2 ? 'top' : 'bot';
+            row.classList.add(sbDrag.overPos === 'top' ? 'so-drag-top' : 'so-drag-bot');
+            break;
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', async () => {
+        clearTimeout(sbDrag.timer);
+        if (sbDrag.activeId) {
+          const srcId = sbDrag.activeId;
+          const { ghost } = ensureSidebarOverlayNodes();
+          ghost.style.display = 'none';
+          const tuckEl = document.getElementById('soWbTuckFolder');
+          if (tuckEl) tuckEl.classList.remove('drop-hover');
+          document.querySelectorAll('#shaoou-wb-sidebar-nav .so-dragging, #shaoou-wb-sidebar-nav .so-drag-top, #shaoou-wb-sidebar-nav .so-drag-bot').forEach((x) => x.classList.remove('so-dragging', 'so-drag-top', 'so-drag-bot'));
+
+          const items = buildUnifiedSidebarItems();
+          const tuckSet = new Set(wbState.sidebarTucked || []);
+          let order = items.map((x) => x.id);
+
+          if (sbDrag.overTuck) {
+            tuckSet.add(srcId);
+            await saveStatePatch({ sidebarTucked: Array.from(tuckSet) });
+          } else if (sbDrag.overId && sbDrag.overId !== srcId) {
+            if (tuckSet.has(sbDrag.overId)) tuckSet.add(srcId); else tuckSet.delete(srcId);
+            order = order.filter((x) => x !== srcId);
+            let idx = order.indexOf(sbDrag.overId);
+            if (idx < 0) idx = order.length;
+            else if (sbDrag.overPos === 'bot') idx += 1;
+            order.splice(idx, 0, srcId);
+            await saveStatePatch({ sidebarOrder: order, sidebarTucked: Array.from(tuckSet) });
+          }
+          sbDrag.activeId = null;
+          sbDrag.pendingId = null;
+          syncLeftSidebarNav();
+          return;
+        }
+        sbDrag.pendingId = null;
+      });
+    }
+
+    function startSbDrag(id, cx, cy) {
+      sbDrag.activeId = id;
+      const items = buildUnifiedSidebarItems();
+      const item = items.find((x) => x.id === id);
+      const { ghost } = ensureSidebarOverlayNodes();
+      ghost.textContent = `✦ ${item ? item.label : id}`;
+      ghost.style.display = 'flex';
+      ghost.style.left = `${cx}px`;
+      ghost.style.top = `${cy}px`;
+      const el = document.querySelector(`#shaoou-wb-sidebar-nav .so-wb-sb-item[data-sbid="${CSS.escape ? CSS.escape(id) : id}"]`);
+      if (el) el.classList.add('so-dragging');
+    }
+
+    function renderSidebarRowHtml(item) {
+      const badge = item.tabId ? getTabBadge(item.tabId) : null;
+      const isAct = item.tabId && drawerOpen && activeTab === item.tabId;
+      return `
+        <button type="button" class="so-wb-sb-item${isAct ? ' active' : ''}" data-sbid="${esc(item.id)}"${item.tabId ? ` data-sbtab="${esc(item.tabId)}"` : ''}>
+          <span class="so-wb-sb-left">
+            <span class="so-wb-sb-ico">${item.icon}</span>
+            <span>${esc(item.label)}</span>
+          </span>
+          <span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+            ${badge ? `<span class="so-wb-sb-badge${badge.hot ? ' hot' : ''}">${esc(badge.text)}</span>` : ''}
+            <span class="so-wb-src-tag ${item.cat}">${esc(item.tag)}</span>
+          </span>
+        </button>`;
+    }
+
     function syncLeftSidebarNav() {
       try {
         let nav = document.getElementById('shaoou-wb-sidebar-nav');
@@ -3543,36 +4063,96 @@
           if (anchor.mode === 'after') anchor.node.insertAdjacentElement('afterend', nav);
           else anchor.node.insertAdjacentElement('beforebegin', nav);
         }
+        bindGlobalSidebarDragOnce();
+
+        const all = buildUnifiedSidebarItems();
+        const detachedSet = new Set(wbState.sidebarDetached || []);
+        // Default tuck non-primary external plugins into the crystal triangle shelf on first run unless explicitly moved
+        const hasSavedTuck = Array.isArray(wbState.sidebarTucked) && wbState.sidebarTucked.length > 0;
+        const tuckedSet = new Set(
+          hasSavedTuck
+            ? wbState.sidebarTucked
+            : all.filter((x) => !x.tabId && x.id !== 'ext:agy-soul' && x.id !== 'ext:github').map((x) => x.id)
+        );
+        const mounted = all.filter((x) => !detachedSet.has(x.id));
+        const primary = mounted.filter((x) => !tuckedSet.has(x.id));
+        const tucked = mounted.filter((x) => tuckedSet.has(x.id));
+
+        // Max 5 glowing diamonds + clean parenthesized (N) overflow (icon + diamonds only, zero redundant labels)
+        const gemsHtml = tucked.length === 0
+          ? '<span class="so-wb-empty-slot"></span>'
+          : tucked.slice(0, 5).map((m) => `<span class="so-wb-gem-dot" title="${esc(m.label)}"></span>`).join('')
+            + (tucked.length > 5 ? `<span class="so-wb-overflow-num">(${tucked.length})</span>` : '');
+
         nav.classList.toggle('collapsed', sidebarCollapsed);
         nav.innerHTML = `
-          <div class="so-wb-sb-head" id="soWbSbHead" title="点击折叠/展开少偶工作台">
+          <div class="so-wb-sb-head" id="soWbSbHead" title="点击折叠/展开少偶工作台（长按拖拽排序 · 右键折叠收纳）">
             <span>✦ 少偶工作台</span>
             <span>${sidebarCollapsed ? '▸' : '▾'}</span>
           </div>
           <div class="so-wb-sb-list">
-            ${TABS.map((t) => {
-              const badge = getTabBadge(t.id);
-              const isAct = drawerOpen && activeTab === t.id;
-              return `
-                <button type="button" class="so-wb-sb-item${isAct ? ' active' : ''}" data-sbtab="${t.id}">
-                  <span class="so-wb-sb-left">
-                    <span class="so-wb-sb-ico">${t.icon}</span>
-                    <span>${t.sbLabel}</span>
-                  </span>
-                  ${badge ? `<span class="so-wb-sb-badge${badge.hot ? ' hot' : ''}">${esc(badge.text)}</span>` : ''}
-                </button>
-              `;
-            }).join('')}
+            ${primary.map(renderSidebarRowHtml).join('')}
+            <div class="so-wb-tuck-folder${sidebarTuckOpen ? ' open' : ''}" id="soWbTuckFolder">
+              <div class="so-wb-tuck-head" id="soWbTuckHead" title="${tucked.length ? `已折叠 ${tucked.length} 项：${esc(tucked.map((m) => m.label).join(' · '))}` : '将不常用插件拖入此处折叠'}">
+                <svg class="so-wb-tuck-tri so-custom-svg" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                  <defs><linearGradient id="soWbTriG" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e0fbff"/><stop offset="50%" stop-color="#f8e8ff"/><stop offset="100%" stop-color="#ffadd6"/></linearGradient></defs>
+                  <polygon points="5,2.5 17.5,10 5,17.5" fill="url(#soWbTriG)" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
+                </svg>
+                <span class="so-wb-tuck-line"></span>
+                <span class="so-wb-tuck-gems">${gemsHtml}</span>
+              </div>
+              <div class="so-wb-tuck-body">
+                ${tucked.length ? tucked.map(renderSidebarRowHtml).join('') : '<div style="font-size:10.5px;opacity:0.6;text-align:center;padding:5px;">拖入或右键插件折叠于此</div>'}
+              </div>
+            </div>
+            <button type="button" class="so-wb-vault-btn" id="soWbVaultOpen">＋ 奇械组装舱（官方 / 民间 / 内置）</button>
           </div>
         `;
+
         const head = nav.querySelector('#soWbSbHead');
         if (head) head.onclick = () => { sidebarCollapsed = !sidebarCollapsed; syncLeftSidebarNav(); };
-        nav.querySelectorAll('[data-sbtab]').forEach((btn) => {
+        const tuckHead = nav.querySelector('#soWbTuckHead');
+        if (tuckHead) tuckHead.onclick = () => { sidebarTuckOpen = !sidebarTuckOpen; syncLeftSidebarNav(); };
+        const vaultBtn = nav.querySelector('#soWbVaultOpen');
+        if (vaultBtn) vaultBtn.onclick = (e) => { e.stopPropagation(); openTab('vault'); };
+
+        nav.querySelectorAll('.so-wb-sb-item[data-sbid]').forEach((btn) => {
+          const id = btn.getAttribute('data-sbid');
+          const tabId = btn.getAttribute('data-sbtab');
+          btn.addEventListener('contextmenu', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            sbCtxTargetId = id;
+            const item = all.find((x) => x.id === id);
+            const { ctx } = ensureSidebarOverlayNodes();
+            const ttl = document.getElementById('soWbCtxTitle');
+            const lbl = document.getElementById('soWbCtxTuckLbl');
+            if (ttl) ttl.textContent = `✦ ${item ? item.label : id}`;
+            if (lbl) lbl.textContent = tuckedSet.has(id) ? '移回主侧栏显示' : '折叠收纳进三角区';
+            ctx.style.left = `${Math.min(e.clientX, window.innerWidth - 200)}px`;
+            ctx.style.top = `${Math.min(e.clientY, window.innerHeight - 170)}px`;
+            ctx.classList.add('show');
+          });
+          btn.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            sbDrag.pendingId = id; sbDrag.startX = e.clientX; sbDrag.startY = e.clientY;
+            clearTimeout(sbDrag.timer);
+            sbDrag.timer = setTimeout(() => { if (sbDrag.pendingId === id) startSbDrag(id, e.clientX, e.clientY); }, 180);
+          });
           btn.onclick = (e) => {
             e.stopPropagation();
-            const id = btn.getAttribute('data-sbtab');
-            if (drawerOpen && activeTab === id) closeDrawer();
-            else openTab(id);
+            if (sbDrag.activeId) return;
+            if (tabId) {
+              if (drawerOpen && activeTab === tabId) closeDrawer();
+              else openTab(tabId);
+            } else {
+              const item = all.find((x) => x.id === id);
+              if (item && item.dirPath) {
+                void ipc.invoke('shaoou:wb-fs-open', item.dirPath);
+                wbToast(`✦ 已打开插件目录 · ${item.label}`);
+              } else {
+                openTab('vault');
+              }
+            }
           };
         });
       } catch {}
@@ -4442,6 +5022,7 @@
       syncChatMinimap();
       void loadGit();
       void loadHanaData();
+      void loadInstalledPlugins();
       setTimeout(() => { maybeTriggerAutoDigest('boot'); }, 2800);
 
       // Sync DND preference from main config + listen for Windows system notification clicks
@@ -4473,36 +5054,77 @@
       });
 
       // Smart Dual-Mode Monitor:
-      // - Focused: full HUD + minimap + sidebar sync (1500ms)
-      // - Unfocused/Background: ultra-light 0.2ms probe ONLY for AI completion, approval prompts & other conv completions!
+      // - Visible (even if IME voice bar or music window briefly holds focus): fast mic (750ms) + SMTC media (2400ms) sensing
+      // - Debounced AI busy detection (excludes .animate-spin & voice recording buttons so timer never resets to 1.5s!)
+      const probeLiveMediaAndMic = () => {
+        if (document.hidden) {
+          if (micVoiceActive) { micVoiceActive = false; micVoiceLabel = ''; }
+          return;
+        }
+        const now = Date.now();
+        const nativeMicOn = !!document.querySelector('button[aria-label*="Stop recording" i], button[aria-label*="停止录音"], button[aria-pressed="true"][aria-label*="mic" i], button[aria-pressed="true"][aria-label*="语音"]');
+        if (nativeMicOn) {
+          if (!micVoiceActive) { micVoiceActive = true; micVoiceLabel = '反重力语音'; updateHud(); }
+        } else if (now - lastMicProbeAt >= 750) {
+          lastMicProbeAt = now;
+          ipc.invoke('shaoou:wb-mic-status').then((r) => {
+            const next = !!(r && r.active);
+            const nextLbl = String((r && r.label) || '');
+            if (next !== micVoiceActive || nextLbl !== micVoiceLabel) {
+              micVoiceActive = next;
+              micVoiceLabel = nextLbl;
+              updateHud();
+            }
+          }).catch(() => {});
+        }
+        if (now - lastMediaProbeAt >= 2400) {
+          lastMediaProbeAt = now;
+          ipc.invoke('shaoou:wb-media-status').then((r) => {
+            const playing = !!(r && r.playing);
+            const prevPlaying = !!(mediaNowPlaying && mediaNowPlaying.playing);
+            const prevTitle = (mediaNowPlaying && mediaNowPlaying.title) || '';
+            const nextTitle = String((r && r.title) || '');
+            const nextArtist = String((r && r.artist) || '');
+            mediaNowPlaying = playing ? { playing: true, title: nextTitle, artist: nextArtist, app: String((r && r.app) || '') } : null;
+            if (playing !== prevPlaying || nextTitle !== prevTitle) updateHud();
+          }).catch(() => {});
+        }
+      };
+      setInterval(probeLiveMediaAndMic, 750);
+
       setInterval(() => {
         const unfocused = document.hidden || !document.hasFocus();
-        const busy = !!document.querySelector('button[aria-label*="Stop"], button[aria-label*="停止"], [data-testid*="stop-button"], [data-testid="agent-thinking"], .animate-spin');
+        const nowMs = Date.now();
+        const rawBusy = !!document.querySelector('button[aria-label*="Stop" i]:not([aria-label*="recording" i]), button[aria-label*="停止"]:not([aria-label*="录音"]), [data-testid*="stop-button"], [data-testid="agent-thinking"]');
+        if (rawBusy) busyLastSeenAt = nowMs;
+        // 2.6s grace debounce prevents DOM re-renders between tool calls from resetting duration to 1.5s!
+        const busy = rawBusy || (aiBusyNow && (nowMs - busyLastSeenAt) < 2600);
         const wasBusy = aiBusyNow;
         if (busy !== aiBusyNow) {
           if (busy) {
-            aiThinkStartedAt = Date.now();
+            aiThinkStartedAt = nowMs;
             traceDismissedTurnAt = 0;
             if (traceAutoCloseTimer) { clearTimeout(traceAutoCloseTimer); traceAutoCloseTimer = null; }
           } else if (wasBusy && aiThinkStartedAt) {
-            lastThinkDurSec = Math.max(0.1, (Date.now() - aiThinkStartedAt) / 1000);
+            const measured = Math.max(0.1, (nowMs - aiThinkStartedAt) / 1000);
+            if (measured >= 2.0) lastThinkDurSec = measured;
             aiThinkStartedAt = 0;
           }
-          if (busy || aiBusyNow) lastCacheWarmAt = Date.now();
+          if (busy || aiBusyNow) lastCacheWarmAt = nowMs;
           aiBusyNow = busy;
           if (busy) {
             void fetchLiveTrace(true, true);
           } else if (wasBusy) {
-            setTimeout(() => { void fetchLiveTrace(false, true); }, 250);
-            setTimeout(() => { void fetchLiveTrace(false, true); scheduleTraceAutoClose(); }, 1200);
+            setTimeout(() => { void fetchLiveTrace(false, true); }, 350);
+            setTimeout(() => { void fetchLiveTrace(false, true); scheduleTraceAutoClose(); }, 1500);
           }
           if (busy && unfocused) updateDocTitleBadge('[✦ 推演中]');
           if (wasBusy && !busy) {
-            // Auto-refresh permanent vault state right after AI finishes (catches external CLI apply-ai updates live!)
             setTimeout(() => { void reloadWbStateQuietly(); }, 900);
           }
           if (wasBusy && !busy && unfocused) {
-            const durTag = lastThinkDurSec >= 1 ? `（耗时 ${lastThinkDurSec.toFixed(1)}s）` : '';
+            const finalDur = (traceData && traceData.turnElapsedSec >= 0.5) ? traceData.turnElapsedSec : lastThinkDurSec;
+            const durTag = finalDur >= 1 ? `（耗时 ${finalDur.toFixed(1)}s）` : '';
             void pushShaoOuNotification({
               kind: 'done',
               convTitle: getCurrentConvTitle(),
@@ -4526,13 +5148,19 @@
           return;
         }
         lastApprovalKey = '';
+        // Reset stale step/duration when switching to a different conversation
+        const convSig = `${location.pathname || ''}|${getCurrentConvTitle()}`;
+        if (convSig !== lastHudConvSig) {
+          lastHudConvSig = convSig;
+          lastThinkDurSec = 0;
+          traceData = null;
+          void fetchLiveTrace(false, true);
+        }
         if (aiBusyNow || traceOpen) void fetchLiveTrace(aiBusyNow, false);
         updateHud();
         syncChatMinimap();
         if (!document.getElementById('shaoou-wb-sidebar-nav')) syncLeftSidebarNav();
         if (document.querySelector('.surface-composer-card') && !document.querySelector('.so-tb-inline')) syncComposerMicroBar();
-        // Trigger daily / new-session auto-digest when opening a brand new chat or crossing midnight
-        const convSig = `${location.pathname || ''}|${getCurrentConvTitle()}`;
         const isFreshBlank = !document.querySelector('.prose, [class*="markdown"], [data-testid*="message"]');
         if (convSig !== lastAutoDigestConvSig) {
           lastAutoDigestConvSig = convSig;

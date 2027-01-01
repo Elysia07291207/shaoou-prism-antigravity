@@ -229,6 +229,10 @@ function loadWorkbenchState(getThemeRoot, overrideDir) {
     snippets: Array.isArray(st.snippets) && st.snippets.length ? st.snippets : DEFAULT_SNIPPETS,
     showTopHud: typeof st.showTopHud === 'boolean' ? st.showTopHud : true,
     dockPinned: typeof st.dockPinned === 'boolean' ? st.dockPinned : false,
+    sidebarOrder: Array.isArray(st.sidebarOrder) ? st.sidebarOrder.slice(0, 120) : [],
+    sidebarTucked: Array.isArray(st.sidebarTucked) ? st.sidebarTucked.slice(0, 120) : [],
+    sidebarDetached: Array.isArray(st.sidebarDetached) ? st.sidebarDetached.slice(0, 120) : [],
+    customPlugins: Array.isArray(st.customPlugins) ? st.customPlugins.slice(0, 60) : [],
   };
 }
 
@@ -938,6 +942,11 @@ function registerWorkbenchIpc(getThemeRoot) {
     }
   });
 
+  // === v10.0 Real Antigravity Plugin Provenance Scanner, Windows Mic & Live SMTC Media Check ===
+  ipcMain.handle('shaoou:wb-plugins-list', () => scanInstalledPlugins());
+  ipcMain.handle('shaoou:wb-mic-status', () => checkWindowsMicActiveAsync());
+  ipcMain.handle('shaoou:wb-media-status', () => checkWindowsMediaPlayingAsync());
+
   // === Export Conversation Markdown ===
   ipcMain.handle('shaoou:wb-export-md', (_e, payload) => {
     try {
@@ -1318,13 +1327,15 @@ function parseLiveTurnTrace(transcriptPath, nowMs = Date.now()) {
     }
 
     const lastRec = turnRecs[turnRecs.length - 1];
-    const isRunning = !finalReplyAt && (
+    const lastRecTs = (lastRec && lastRec.created_at) ? (Date.parse(lastRec.created_at) || 0) : 0;
+    const staleIdle = !finalReplyAt && lastRecTs > 0 && (nowMs - lastRecTs > 45000) && lastRec.type !== 'USER_INPUT';
+    const isRunning = !finalReplyAt && !staleIdle && (
       actions.some((a) => a.status === 'running')
       || (lastRec && lastRec.type === 'USER_INPUT')
       || (lastRec && lastRec.type === 'GENERIC')
     );
 
-    const endMs = finalReplyAt || nowMs;
+    const endMs = finalReplyAt || (isRunning ? nowMs : (lastRecTs || nowMs));
     const turnElapsedSec = turnStartedAt ? Math.max(0.1, Number(((endMs - turnStartedAt) / 1000).toFixed(1))) : 0;
     const doneSteps = steps.filter((s) => s.status === 'done').length;
     const progressPct = steps.length > 0
@@ -1333,6 +1344,7 @@ function parseLiveTurnTrace(transcriptPath, nowMs = Date.now()) {
 
     return {
       turnStartedAt,
+      finalReplyAt,
       turnElapsedSec,
       isRunning,
       userAskPreview,
@@ -1366,6 +1378,240 @@ function readLiveTurnTrace(opts = {}) {
   return Object.assign({ ok: true, convId }, trace);
 }
 
+function scanInstalledPlugins(opts = {}) {
+  const home = opts.homeDir || os.homedir();
+  const cfgPath = opts.configPath || path.join(home, '.gemini', 'config', 'config.json');
+  const syncPath = opts.syncStatePath || path.join(home, '.gemini', 'config', 'remote_plugin_sync_state.json');
+  const pluginsRoot = opts.pluginsDir || path.join(home, '.gemini', 'config', 'plugins');
+  const builtinRoot = opts.builtinPluginsDir || path.join(home, '.gemini', 'antigravity', 'builtin', 'plugins');
+  const userSkillsRoot = opts.userSkillsDir || path.join(home, '.agents', 'skills');
+
+  const cfgData = readJsonSafe(cfgPath, {}) || {};
+  const syncData = readJsonSafe(syncPath, {}) || {};
+  const cfgPlugins = (cfgData && cfgData.plugins && typeof cfgData.plugins === 'object') ? cfgData.plugins : {};
+  const syncPlugins = (syncData && syncData.plugins && typeof syncData.plugins === 'object') ? syncData.plugins : {};
+
+  const out = [];
+  const seen = new Set();
+
+  const resolveMarketplace = (name) => {
+    const c = cfgPlugins[name];
+    const s = syncPlugins[name];
+    const mk = (c && c.installedFrom && c.installedFrom.marketplace)
+      || (s && s.marketplace)
+      || '';
+    const catalogId = (c && c.installedFrom && c.installedFrom.id)
+      || (s && s.catalogId)
+      || '';
+    return { marketplace: String(mk || ''), catalogId: String(catalogId || '') };
+  };
+
+  // 1. Installed plugins under ~/.gemini/config/plugins
+  try {
+    if (fs.existsSync(pluginsRoot)) {
+      for (const entry of fs.readdirSync(pluginsRoot)) {
+        const dir = path.join(pluginsRoot, entry);
+        try { if (!fs.statSync(dir).isDirectory()) continue; } catch { continue; }
+        if (seen.has(entry)) continue;
+        seen.add(entry);
+        const manifest = readJsonSafe(path.join(dir, 'plugin.json'), {}) || {};
+        const { marketplace, catalogId } = resolveMarketplace(entry);
+        const isMarket = /antigravity-plugins-(official|partners)/i.test(marketplace)
+          || /antigravity-plugins-(official|partners)/i.test(catalogId);
+        const cat = isMarket ? 'market' : 'community';
+        const tag = isMarket ? '官方市场' : '民间插件';
+        out.push({
+          id: `ext:${entry}`,
+          rawName: entry,
+          name: String(manifest.displayName || manifest.name || entry),
+          cat,
+          tag,
+          marketplace,
+          catalogId,
+          dirPath: dir,
+          description: String(manifest.description || (isMarket ? `官方市场来源：${marketplace}` : '本地 ~/.gemini/config/plugins 插件')).slice(0, 140),
+        });
+      }
+    }
+  } catch {}
+
+  // 2. Built-in plugins under ~/.gemini/antigravity/builtin/plugins
+  try {
+    if (fs.existsSync(builtinRoot)) {
+      for (const entry of fs.readdirSync(builtinRoot)) {
+        const dir = path.join(builtinRoot, entry);
+        try { if (!fs.statSync(dir).isDirectory()) continue; } catch { continue; }
+        if (seen.has(`builtin:${entry}`)) continue;
+        seen.add(`builtin:${entry}`);
+        const manifest = readJsonSafe(path.join(dir, 'plugin.json'), {}) || {};
+        out.push({
+          id: `builtin:${entry}`,
+          rawName: entry,
+          name: String(manifest.displayName || manifest.name || entry),
+          cat: 'builtin',
+          tag: '内置',
+          marketplace: 'builtin',
+          catalogId: '',
+          dirPath: dir,
+          description: String(manifest.description || 'Antigravity 程序原生内置插件').slice(0, 140),
+        });
+      }
+    }
+  } catch {}
+
+  // 3. User-installed skills under ~/.agents/skills
+  try {
+    if (fs.existsSync(userSkillsRoot)) {
+      for (const entry of fs.readdirSync(userSkillsRoot)) {
+        const dir = path.join(userSkillsRoot, entry);
+        try { if (!fs.statSync(dir).isDirectory()) continue; } catch { continue; }
+        if (seen.has(`skill:${entry}`)) continue;
+        seen.add(`skill:${entry}`);
+        out.push({
+          id: `skill:${entry}`,
+          rawName: entry,
+          name: entry,
+          cat: 'community',
+          tag: '民间插件',
+          marketplace: '',
+          catalogId: '',
+          dirPath: dir,
+          description: '本地 ~/.agents/skills 用户扩展技能',
+        });
+      }
+    }
+  } catch {}
+
+  return { ok: true, plugins: out };
+}
+
+function formatMicSourceLabel(rawKey) {
+  const s = String(rawKey || '');
+  if (!s) return '';
+  if (/wetype/i.test(s)) return '微信输入法';
+  if (/sogou/i.test(s)) return '搜狗语音输入';
+  if (/doubao/i.test(s)) return '豆包语音';
+  if (/ifly|xunfei/i.test(s)) return '讯飞语音输入';
+  if (/baidu/i.test(s)) return '百度语音输入';
+  if (/textinputhost|voicetyping|inputapp/i.test(s)) return '系统语音输入';
+  if (/antigravity/i.test(s)) return '反重力录音';
+  const exe = s.split('#').pop() || s;
+  return exe.replace(/\.exe$/i, '').slice(0, 24);
+}
+
+function parseWindowsMicRegOutput(out) {
+  let source = '';
+  const blocks = String(out || '').split(/\r?\n\r?\n+/);
+  for (const blk of blocks) {
+    const mStart = blk.match(/LastUsedTimeStart\s+REG_QWORD\s+0x([0-9a-f]+)/i);
+    if (!mStart || mStart[1] === '0') continue;
+    const mStop = blk.match(/LastUsedTimeStop\s+REG_QWORD\s+0x([0-9a-f]+)/i);
+    if (!mStop || mStop[1] === '0') {
+      const keyLine = blk.split(/\r?\n/)[0] || '';
+      source = keyLine.split('\\').pop() || 'microphone';
+      break;
+    }
+  }
+  return { active: Boolean(source), source, label: formatMicSourceLabel(source) };
+}
+
+let micCache = { ts: 0, active: false, source: '', label: '' };
+let micInFlight = null;
+
+function checkWindowsMicActive() {
+  if (process.platform !== 'win32') return { active: false, source: '', label: '' };
+  const now = Date.now();
+  if (now - micCache.ts < 650) return { active: micCache.active, source: micCache.source, label: micCache.label };
+  try {
+    const res = spawnSync(
+      'reg.exe',
+      ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone', '/s'],
+      { encoding: 'utf8', timeout: 700, windowsHide: true }
+    );
+    const parsed = parseWindowsMicRegOutput(res.stdout);
+    micCache = Object.assign({ ts: now }, parsed);
+    return parsed;
+  } catch {
+    micCache = { ts: now, active: false, source: '', label: '' };
+    return { active: false, source: '', label: '' };
+  }
+}
+
+function checkWindowsMicActiveAsync() {
+  if (process.platform !== 'win32') return Promise.resolve({ active: false, source: '', label: '' });
+  const now = Date.now();
+  if (now - micCache.ts < 650) return Promise.resolve({ active: micCache.active, source: micCache.source, label: micCache.label });
+  if (micInFlight) return micInFlight;
+  micInFlight = new Promise((resolve) => {
+    execFile(
+      'reg.exe',
+      ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone', '/s'],
+      { encoding: 'utf8', timeout: 900, windowsHide: true, maxBuffer: 1024 * 1024 },
+      (_err, stdout) => {
+        const parsed = parseWindowsMicRegOutput(stdout);
+        micCache = Object.assign({ ts: Date.now() }, parsed);
+        micInFlight = null;
+        resolve(parsed);
+      }
+    );
+  });
+  return micInFlight;
+}
+
+const SMTC_PS_SCRIPT = [
+  '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
+  'Add-Type -AssemblyName System.Runtime.WindowsRuntime;',
+  "$m = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0];",
+  'function Aw($t,$ty){ $nt=$m.MakeGenericMethod($ty).Invoke($null,@($t)); $nt.Wait(900) | Out-Null; $nt.Result }',
+  '[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType=WindowsRuntime] | Out-Null;',
+  '$mgr = Aw ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]);',
+  '$hit = $null;',
+  'if ($mgr) { foreach ($s in $mgr.GetSessions()) { $i=$s.GetPlaybackInfo(); if ($i -and $i.PlaybackStatus -eq "Playing") { $hit=$s; break } } }',
+  'if ($hit) {',
+  '  $p = Aw ($hit.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties]);',
+  '  $obj = @{ playing=$true; title=[string]$p.Title; artist=[string]$p.Artist; app=[string]$hit.SourceAppUserModelId };',
+  '  Write-Output ($obj | ConvertTo-Json -Compress);',
+  '} else { Write-Output \'{"playing":false}\' }',
+].join(' ');
+
+let mediaCache = { ts: 0, playing: false, title: '', artist: '', app: '' };
+let mediaInFlight = null;
+
+function checkWindowsMediaPlayingAsync() {
+  if (process.platform !== 'win32') return Promise.resolve({ playing: false, title: '', artist: '', app: '' });
+  const now = Date.now();
+  if (now - mediaCache.ts < 2200) {
+    return Promise.resolve({ playing: mediaCache.playing, title: mediaCache.title, artist: mediaCache.artist, app: mediaCache.app });
+  }
+  if (mediaInFlight) return mediaInFlight;
+  mediaInFlight = new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', SMTC_PS_SCRIPT],
+      { encoding: 'utf8', timeout: 2200, windowsHide: true, maxBuffer: 256 * 1024 },
+      (_err, stdout) => {
+        let out = { playing: false, title: '', artist: '', app: '' };
+        try {
+          const line = String(stdout || '').trim().split(/\r?\n/).pop() || '';
+          if (line.startsWith('{')) {
+            const j = JSON.parse(line);
+            out = {
+              playing: Boolean(j && j.playing),
+              title: String((j && j.title) || '').trim().slice(0, 48),
+              artist: String((j && j.artist) || '').trim().slice(0, 36),
+              app: String((j && j.app) || '').trim(),
+            };
+          }
+        } catch {}
+        mediaCache = Object.assign({ ts: Date.now() }, out);
+        mediaInFlight = null;
+        resolve(out);
+      }
+    );
+  });
+  return mediaInFlight;
+}
+
 function digestRecentConversations(opts = {}) {
   return memoryLifecycle.evaluateLifecycleMemories(opts);
 }
@@ -1377,6 +1623,11 @@ module.exports = {
   parseLiveTurnTrace,
   readLiveTurnTrace,
   digestRecentConversations,
+  scanInstalledPlugins,
+  checkWindowsMicActive,
+  checkWindowsMicActiveAsync,
+  parseWindowsMicRegOutput,
+  checkWindowsMediaPlayingAsync,
   evaluateLifecycleMemories: memoryLifecycle.evaluateLifecycleMemories,
   applyAiCompressionResults: memoryLifecycle.applyAiCompressionResults,
   countLifecycleStats: memoryLifecycle.countLifecycleStats,

@@ -191,6 +191,7 @@ const DEFAULT_CFG = {
   enableAcousticFx: true,    // 零体积 Web Audio 霜月奇械微交互音效（发条/风铃/八音盒）
   enableCodeFold: true,      // 超长代码块智能折叠与快捷复制条
   enableStartupSplash: true, // 原神大活动风实画开屏
+  enable3dDepth: true,       // 5 层 3D 立体纵深视差引擎（霜羽 × 枫丹黄铜星仪）
   enableBuiltInMemory: false,   // 默认关闭主题内置记忆（兼容 agy-soul 等外部记忆插件，可在调音台按需开启）
   enableBuiltInPersonas: false, // 默认关闭主题内置角色/决策模式（兼容 agy-soul 角色卡，可在调音台按需开启）
   activePackName: '少偶 · 霜月奇械',
@@ -266,6 +267,7 @@ function readConfig() {
     if (typeof raw.enableAcousticFx === 'boolean') cfg.enableAcousticFx = raw.enableAcousticFx;
     if (typeof raw.enableCodeFold === 'boolean') cfg.enableCodeFold = raw.enableCodeFold;
     if (typeof raw.enableStartupSplash === 'boolean') cfg.enableStartupSplash = raw.enableStartupSplash;
+    if (typeof raw.enable3dDepth === 'boolean') cfg.enable3dDepth = raw.enable3dDepth;
     if (typeof raw.enableBuiltInMemory === 'boolean') cfg.enableBuiltInMemory = raw.enableBuiltInMemory;
     if (typeof raw.enableBuiltInPersonas === 'boolean') cfg.enableBuiltInPersonas = raw.enableBuiltInPersonas;
     if (typeof raw.activePackName === 'string' && raw.activePackName.trim()) cfg.activePackName = raw.activePackName.trim().slice(0, 48);

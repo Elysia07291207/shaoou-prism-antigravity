@@ -51,6 +51,7 @@
       livingMotion: false,
       liveVideoEnabled: false,
       liveVideoPath: '',
+      enable3dDepth: true,
     };
 
     const QUOTES = [
@@ -81,6 +82,10 @@
 
     const URI_CORNER_GOLD = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M1 16V4Q1 1 4 1h12' stroke='%23DFC289' stroke-width='1.45' stroke-opacity='0.88'/%3E%3Cpolygon points='5,2 8,5 5,8 2,5' fill='%23F4DFB2' fill-opacity='0.9'/%3E%3C/svg%3E")`;
     const URI_CORNER_SILVER = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M1 16V4Q1 1 4 1h12' stroke='%23DCE6FA' stroke-width='1.35' stroke-opacity='0.78'/%3E%3Cpolygon points='5,2 8,5 5,8 2,5' fill='%23EC80A8' fill-opacity='0.9'/%3E%3C/svg%3E")`;
+    const URI_ORN_TL = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none'%3E%3Cpath d='M3 28V10L10 3h18' stroke='%23ffefd0' stroke-width='1.1' stroke-opacity='0.92'/%3E%3Cpath d='M8 24V13l5-5h11' stroke='%23ffb8d9' stroke-width='0.65' stroke-opacity='0.76'/%3E%3Cpolygon points='10,10 12.2,12.2 10,14.4 7.8,12.2' fill='%23fff8ea' fill-opacity='0.96'/%3E%3C/svg%3E")`;
+    const URI_ORN_TR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none'%3E%3Cg transform='translate(34,0) scale(-1,1)'%3E%3Cpath d='M3 28V10L10 3h18' stroke='%23ffefd0' stroke-width='1.1' stroke-opacity='0.92'/%3E%3Cpath d='M8 24V13l5-5h11' stroke='%23ffb8d9' stroke-width='0.65' stroke-opacity='0.76'/%3E%3Cpolygon points='10,10 12.2,12.2 10,14.4 7.8,12.2' fill='%23fff8ea' fill-opacity='0.96'/%3E%3C/g%3E%3C/svg%3E")`;
+    const URI_ORN_BL = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none'%3E%3Cg transform='translate(0,34) scale(1,-1)'%3E%3Cpath d='M3 28V10L10 3h18' stroke='%23ffefd0' stroke-width='1.1' stroke-opacity='0.92'/%3E%3Cpath d='M8 24V13l5-5h11' stroke='%23ffb8d9' stroke-width='0.65' stroke-opacity='0.76'/%3E%3Cpolygon points='10,10 12.2,12.2 10,14.4 7.8,12.2' fill='%23fff8ea' fill-opacity='0.96'/%3E%3C/g%3E%3C/svg%3E")`;
+    const URI_ORN_BR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none'%3E%3Cg transform='translate(34,34) scale(-1,-1)'%3E%3Cpath d='M3 28V10L10 3h18' stroke='%23ffefd0' stroke-width='1.1' stroke-opacity='0.92'/%3E%3Cpath d='M8 24V13l5-5h11' stroke='%23ffb8d9' stroke-width='0.65' stroke-opacity='0.76'/%3E%3Cpolygon points='10,10 12.2,12.2 10,14.4 7.8,12.2' fill='%23fff8ea' fill-opacity='0.96'/%3E%3C/g%3E%3C/svg%3E")`;
     const URI_STAR_GOLD = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M10 1L12.1 7.9L19 10L12.1 12.1L10 19L7.9 12.1L1 10L7.9 7.9Z' fill='%23DFC289'/%3E%3C/svg%3E")`;
     const URI_STAR_ROSE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M10 1L12.1 7.9L19 10L12.1 12.1L10 19L7.9 12.1L1 10L7.9 7.9Z' fill='%23EC80A8'/%3E%3C/svg%3E")`;
 
@@ -100,7 +105,10 @@
     let studioHost = null;
     let studioShadow = null;
     let studioOpen = false;
-    let studioTab = 'look'; // 'look' | 'gallery' | 'pets'
+    let studioClosing = false;
+    let studioCloseTimer = null;
+    let studio3dRaf = null;
+    let studioTab = 'look'; // 'look' | 'gallery' | 'prism' | 'pets'
     let toastEl = null;
     let toastTimer = null;
     let particleRaf = null;
@@ -222,7 +230,7 @@
         cryo: '#8FD9F7',
         silver: '#DCE7FC',
         bgPanel: 'rgba(12, 18, 35, 0.74)',
-        titleBg: 'linear-gradient(180deg, rgba(14, 20, 40, 0.86) 0%, rgba(11, 16, 33, 0.72) 100%)',
+        titleBg: 'linear-gradient(180deg, rgba(32, 22, 62, 0.84) 0%, rgba(44, 30, 78, 0.72) 100%)',
         sidebarBg: 'linear-gradient(180deg, rgba(13, 18, 36, 0.80) 0%, rgba(10, 14, 28, 0.70) 100%)',
         userBg: 'linear-gradient(135deg, rgba(50, 24, 44, 0.84) 0%, rgba(26, 20, 42, 0.78) 54%, rgba(44, 32, 24, 0.82) 100%)',
         aiBg: 'linear-gradient(162deg, rgba(14, 21, 42, 0.80) 0%, rgba(11, 16, 33, 0.74) 100%)',
@@ -255,7 +263,7 @@
         cryo: '#2B7DA8',
         silver: '#4A5D85',
         bgPanel: 'rgba(252, 249, 244, 0.86)',
-        titleBg: 'linear-gradient(180deg, rgba(253, 250, 245, 0.90) 0%, rgba(246, 242, 234, 0.80) 100%)',
+        titleBg: 'linear-gradient(180deg, rgba(238, 231, 252, 0.90) 0%, rgba(230, 221, 248, 0.82) 100%)',
         sidebarBg: 'linear-gradient(180deg, rgba(250, 247, 241, 0.88) 0%, rgba(243, 238, 229, 0.80) 100%)',
         userBg: 'linear-gradient(135deg, rgba(253, 241, 245, 0.95) 0%, rgba(249, 242, 230, 0.92) 100%)',
         aiBg: 'linear-gradient(162deg, rgba(255, 253, 250, 0.92) 0%, rgba(246, 247, 252, 0.86) 100%)',
@@ -441,21 +449,99 @@ a:hover svg:not(.so-custom-svg) {
   filter: drop-shadow(0 0 6px ${t.goldDim});
 }
 
-/* 3. 顶部标题栏：琉璃缎带 + 霜月流光金线 */
+/* 3. 顶部标题栏与标签栏：全宽浅暮紫柔雾遮罩 + 高对比清晰图标/关闭叉叉 (v10.0) */
+.so-topbar-veil {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 46px;
+  z-index: 6;
+  pointer-events: none;
+  background: ${dark
+    ? 'linear-gradient(180deg, rgba(112, 82, 182, 0.78) 0%, rgba(128, 96, 198, 0.68) 64%, rgba(102, 72, 168, 0.56) 100%)'
+    : 'linear-gradient(180deg, rgba(226, 214, 252, 0.90) 0%, rgba(214, 198, 248, 0.82) 100%)'};
+  border-bottom: 1px solid ${dark ? 'rgba(234, 214, 255, 0.44)' : 'rgba(148, 112, 214, 0.38)'};
+  box-shadow:
+    inset 0 -1px 0 ${dark ? 'rgba(255, 196, 226, 0.28)' : 'rgba(255, 255, 255, 0.65)'},
+    0 6px 24px ${dark ? 'rgba(16, 8, 40, 0.42)' : 'rgba(72, 48, 128, 0.14)'};
+}
+.so-topbar-veil::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px; height: 1.5px;
+  background: linear-gradient(90deg, transparent 0%, rgba(180, 240, 255, 0.68) 18%, rgba(255, 184, 217, 0.84) 42%, rgba(255, 246, 228, 0.96) 50%, rgba(232, 202, 146, 0.86) 64%, rgba(204, 168, 255, 0.62) 84%, transparent 100%);
+}
 .shrink-0.flex.bg-sidebar {
   position: relative !important;
   z-index: 90 !important;
-  background: ${t.titleBg} !important;
-  ${blur > 0 ? `backdrop-filter: blur(${Math.max(8, blur - 2)}px) saturate(${sat}) !important;` : ''}
-  border-bottom: 1px solid ${t.rim} !important;
-  box-shadow: inset 0 -1px 0 ${dark ? 'rgba(238, 130, 171, 0.16)' : 'rgba(190, 62, 104, 0.12)'} !important;
+  background: ${dark
+    ? 'linear-gradient(180deg, rgba(108, 78, 176, 0.72) 0%, rgba(122, 90, 190, 0.60) 100%)'
+    : 'linear-gradient(180deg, rgba(226, 214, 252, 0.90) 0%, rgba(214, 198, 248, 0.82) 100%)'} !important;
+  ${blur > 0 ? `backdrop-filter: blur(${Math.max(14, blur + 2)}px) saturate(148%) !important;` : ''}
+  border-bottom: 1px solid ${dark ? 'rgba(232, 210, 255, 0.36)' : 'rgba(148, 112, 214, 0.32)'} !important;
+  box-shadow: inset 0 -1px 0 ${dark ? 'rgba(255, 196, 226, 0.24)' : 'rgba(164, 118, 210, 0.16)'}, 0 4px 18px rgba(12, 8, 30, ${dark ? '0.32' : '0.08'}) !important;
 }
-.shrink-0.flex.bg-sidebar::after {
+.shrink-0.flex.bg-sidebar::after,
+.agy-inset-shell [data-side-panel-strip]::after {
   content: "";
   position: absolute;
   left: 0; right: 0; bottom: -1px; height: 1.5px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 0%, rgba(143, 217, 247, 0.55) 18%, rgba(238, 130, 171, 0.72) 40%, rgba(255, 248, 228, 0.92) 50%, rgba(226, 196, 138, 0.82) 62%, rgba(201, 77, 96, 0.55) 82%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(180, 240, 255, 0.60) 18%, rgba(255, 184, 217, 0.78) 42%, rgba(255, 244, 224, 0.94) 50%, rgba(232, 202, 146, 0.82) 64%, rgba(190, 152, 240, 0.56) 84%, transparent 100%);
+}
+/* 顶部主栏与右侧页签栏统一浅紫雾感遮罩 + 文字/图标/关闭叉叉清晰锐利 */
+.agy-inset-shell [data-side-panel-strip],
+[data-side-panel-strip] {
+  position: relative !important;
+  background: ${dark
+    ? 'linear-gradient(180deg, rgba(108, 78, 176, 0.72) 0%, rgba(36, 25, 68, 0.80) 100%)'
+    : 'linear-gradient(180deg, rgba(236, 228, 252, 0.88) 0%, rgba(228, 218, 248, 0.80) 100%)'} !important;
+  ${blur > 0 ? `backdrop-filter: blur(${Math.max(14, blur + 2)}px) saturate(148%) !important;` : ''}
+  border-bottom: 1px solid ${dark ? 'rgba(232, 210, 255, 0.36)' : 'rgba(136, 102, 188, 0.28)'} !important;
+  box-shadow: 0 4px 16px rgba(12, 8, 30, ${dark ? '0.28' : '0.08'}) !important;
+}
+.shrink-0.flex.bg-sidebar,
+.shrink-0.flex.bg-sidebar a,
+.shrink-0.flex.bg-sidebar button,
+.shrink-0.flex.bg-sidebar [role="button"],
+.shrink-0.flex.bg-sidebar span,
+[data-side-panel-strip],
+[data-side-panel-strip] button,
+[data-side-panel-strip] [role="tab"],
+[data-side-panel-strip] span,
+[data-so-topbar-hit="1"] {
+  color: ${dark ? '#FFFFFF' : '#24183E'} !important;
+  text-shadow: ${dark ? '0 1px 5px rgba(14, 6, 36, 0.92)' : '0 1px 2px rgba(255, 255, 255, 0.82)'};
+}
+.shrink-0.flex.bg-sidebar svg:not(.so-custom-svg),
+.shrink-0.flex.bg-sidebar .google-symbols,
+[data-side-panel-strip] svg:not(.so-custom-svg),
+[data-side-panel-strip] .google-symbols,
+[data-so-topbar-hit="1"] svg:not(.so-custom-svg),
+[data-so-topbar-hit="1"] .google-symbols {
+  color: ${dark ? '#FFFFFF' : '#241546'} !important;
+  opacity: 0.98 !important;
+  filter: drop-shadow(${dark ? '0 1px 4px rgba(12, 4, 34, 0.95)' : '0 1px 2px rgba(255, 255, 255, 0.85)'}) !important;
+}
+/* 顶部栏按钮 & 页签关闭叉叉悬停高亮药丸（亮壁纸下也能一眼看清好点） */
+.shrink-0.flex.bg-sidebar button,
+[data-side-panel-strip] button,
+[data-so-topbar-hit="1"] {
+  border-radius: 7px !important;
+  transition: background 150ms ease, color 150ms ease, transform 130ms ease !important;
+}
+.shrink-0.flex.bg-sidebar button:hover,
+[data-side-panel-strip] button:hover,
+[data-so-topbar-hit="1"]:hover {
+  background: ${dark ? 'rgba(244, 210, 255, 0.28)' : 'rgba(154, 108, 208, 0.22)'} !important;
+  box-shadow: inset 0 0 0 1px ${dark ? 'rgba(255, 228, 244, 0.56)' : 'rgba(136, 92, 196, 0.42)'} !important;
+}
+.shrink-0.flex.bg-sidebar button:hover svg:not(.so-custom-svg),
+[data-side-panel-strip] button:hover svg:not(.so-custom-svg),
+[data-side-panel-strip] [aria-label*="Close"]:hover svg,
+[data-side-panel-strip] [aria-label*="关闭"]:hover svg,
+[data-so-topbar-hit="1"]:hover svg:not(.so-custom-svg) {
+  color: ${dark ? '#FFFFFF' : '#180B2E'} !important;
+  filter: drop-shadow(0 0 7px rgba(255, 192, 228, 0.92)) !important;
 }
 [data-testid="title-menu-bar"] { background: transparent !important; backdrop-filter: none !important; border: 0 !important; box-shadow: none !important; }
 .so-title-crest {
@@ -614,6 +700,136 @@ a:hover svg:not(.so-custom-svg) {
   flex-shrink: 0;
   padding: 1px 6px;
   border-radius: 99px;
+}
+/* v10.0 左侧边栏：切角珐琅来源徽章 + 放大水晶三角 + 5菱上限(N) + 拖拽/右键收纳 */
+.so-wb-sb-item {
+  position: relative;
+  cursor: grab;
+  user-select: none;
+}
+.so-wb-sb-item:active { cursor: grabbing; }
+.so-wb-sb-item.so-dragging { opacity: 0.34; border: 1px dashed ${t.gold}; }
+.so-wb-sb-item.so-drag-top::before {
+  content: ""; position: absolute; left: 6px; right: 6px; top: -2px; height: 2px;
+  background: linear-gradient(90deg, #b4f0ff, #ffb8d9, #ffeac4);
+  box-shadow: 0 0 8px rgba(255, 184, 217, 0.85);
+}
+.so-wb-sb-item.so-drag-bot::after {
+  content: ""; position: absolute; left: 6px; right: 6px; bottom: -2px; height: 2px;
+  background: linear-gradient(90deg, #b4f0ff, #ffb8d9, #ffeac4);
+  box-shadow: 0 0 8px rgba(255, 184, 217, 0.85);
+}
+.so-wb-src-tag {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  font-size: 9px;
+  line-height: 1;
+  padding: 3px 7px 3px 5.5px;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  clip-path: polygon(4px 0%, calc(100% - 4px) 0%, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0% 50%);
+}
+.so-wb-src-tag::before {
+  content: ""; width: 3.5px; height: 3.5px; transform: rotate(45deg); flex-shrink: 0;
+}
+.so-wb-src-tag.builtin {
+  color: ${dark ? '#d8f8ff' : '#145a78'};
+  background: ${dark ? 'linear-gradient(135deg, rgba(124, 224, 255, 0.22), rgba(44, 62, 108, 0.62))' : 'rgba(43, 125, 168, 0.14)'};
+  box-shadow: inset 0 0 0 0.75px ${dark ? 'rgba(176, 240, 255, 0.48)' : 'rgba(43, 125, 168, 0.36)'};
+}
+.so-wb-src-tag.builtin::before { background: #9beaff; box-shadow: 0 0 5px #9beaff; }
+.so-wb-src-tag.market {
+  color: ${dark ? '#fff2d4' : '#7b5314'};
+  background: ${dark ? 'linear-gradient(135deg, rgba(250, 206, 128, 0.24), rgba(76, 52, 34, 0.62))' : 'rgba(163, 120, 48, 0.15)'};
+  box-shadow: inset 0 0 0 0.75px ${dark ? 'rgba(255, 224, 162, 0.54)' : 'rgba(163, 120, 48, 0.38)'};
+}
+.so-wb-src-tag.market::before { background: #ffe4a2; box-shadow: 0 0 5px #ffd780; }
+.so-wb-src-tag.community {
+  color: ${dark ? '#ffd8ec' : '#942454'};
+  background: ${dark ? 'linear-gradient(135deg, rgba(255, 162, 212, 0.24), rgba(72, 32, 68, 0.62))' : 'rgba(190, 62, 104, 0.14)'};
+  box-shadow: inset 0 0 0 0.75px ${dark ? 'rgba(255, 184, 220, 0.54)' : 'rgba(190, 62, 104, 0.36)'};
+}
+.so-wb-src-tag.community::before { background: #ffb4da; box-shadow: 0 0 5px #ff96cc; }
+
+.so-wb-tuck-folder {
+  margin: 6px 2px 4px;
+  border: 1px solid ${dark ? 'rgba(255, 222, 238, 0.28)' : 'rgba(156, 114, 198, 0.30)'};
+  background: ${dark ? 'linear-gradient(135deg, rgba(28, 20, 56, 0.64), rgba(44, 24, 64, 0.48))' : 'rgba(238, 230, 252, 0.72)'};
+  clip-path: polygon(6px 0%, calc(100% - 6px) 0%, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0% calc(100% - 6px), 0% 6px);
+  transition: all 220ms ease;
+}
+.so-wb-tuck-folder.drop-hover {
+  border-color: rgba(180, 240, 255, 0.94);
+  background: linear-gradient(135deg, rgba(132, 224, 255, 0.24), rgba(255, 174, 216, 0.24));
+  box-shadow: 0 0 18px rgba(180, 240, 255, 0.38);
+}
+.so-wb-tuck-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 10px; cursor: pointer; min-height: 34px;
+}
+.so-wb-tuck-tri {
+  width: 17px; height: 17px; flex-shrink: 0;
+  filter: drop-shadow(0 0 7px rgba(180, 240, 255, 0.82)) drop-shadow(0 0 12px rgba(255, 180, 220, 0.45));
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.so-wb-tuck-folder.open .so-wb-tuck-tri { transform: rotate(90deg); }
+.so-wb-tuck-line {
+  flex: 1; height: 1px; margin: 0 9px;
+  background: linear-gradient(90deg, rgba(180, 240, 255, 0.40), rgba(255, 220, 238, 0.14) 55%, rgba(255, 184, 217, 0.36));
+}
+.so-wb-tuck-gems { display: flex; align-items: center; gap: 6.5px; flex-shrink: 0; }
+.so-wb-gem-dot {
+  width: 7.5px; height: 7.5px; transform: rotate(45deg);
+  background: linear-gradient(148deg, #d8fbff 0%, #f8f0ff 48%, #ffb4d8 100%);
+  box-shadow: 0 0 6px rgba(226, 248, 255, 0.92), 0 0 11px rgba(255, 178, 218, 0.68), inset 0 0 2px #ffffff;
+}
+.so-wb-overflow-num {
+  margin-left: 2px; font-family: Georgia, serif; font-size: 11px; font-weight: 700;
+  color: ${dark ? '#f6ecff' : '#4a2672'};
+  text-shadow: ${dark ? '0 0 8px rgba(180, 240, 255, 0.85)' : 'none'};
+}
+.so-wb-empty-slot {
+  width: 6.5px; height: 6.5px; transform: rotate(45deg);
+  border: 1px dashed rgba(218, 204, 240, 0.42);
+}
+.so-wb-tuck-body {
+  display: none; padding: 3px 5px 6px;
+  border-top: 1px solid rgba(255, 224, 194, 0.14);
+}
+.so-wb-tuck-folder.open .so-wb-tuck-body { display: flex; flex-direction: column; gap: 2px; }
+.so-wb-vault-btn {
+  margin: 4px 2px 2px; width: calc(100% - 4px); padding: 5px 8px;
+  font-size: 10.6px; letter-spacing: 0.06em; color: ${t.gold};
+  background: ${dark ? 'linear-gradient(135deg, rgba(180, 240, 255, 0.10), rgba(255, 184, 217, 0.12))' : 'rgba(163, 120, 48, 0.08)'};
+  border: 1px dashed ${t.goldDim}; border-radius: 6px; cursor: pointer;
+  transition: all 180ms ease;
+}
+.so-wb-vault-btn:hover { border-style: solid; border-color: ${t.goldBright}; color: ${t.goldBright}; }
+.so-wb-ctx-menu {
+  position: fixed; z-index: 2147483630; min-width: 184px; padding: 6px;
+  background: ${dark ? 'rgba(20, 15, 42, 0.96)' : 'rgba(252, 249, 255, 0.97)'};
+  border: 1px solid ${t.rim}; border-radius: 10px;
+  backdrop-filter: blur(22px);
+  box-shadow: 0 16px 42px rgba(6, 4, 18, 0.62);
+  display: none; flex-direction: column; gap: 2px;
+}
+.so-wb-ctx-menu.show { display: flex; }
+.so-wb-ctx-head { padding: 4px 9px 6px; font-size: 10.5px; color: ${t.rose}; border-bottom: 1px solid ${t.goldDim}; font-weight: 700; }
+.so-wb-ctx-item { display: flex; align-items: center; gap: 8px; padding: 6px 9px; font-size: 11.5px; color: ${t.fg}; border-radius: 6px; cursor: pointer; }
+.so-wb-ctx-item:hover { color: ${t.goldBright}; background: rgba(255, 184, 217, 0.18); }
+.so-wb-ctx-item.danger:hover { color: #ff9ec2; background: rgba(245, 96, 148, 0.20); }
+.so-wb-drag-ghost {
+  position: fixed; z-index: 2147483640; pointer-events: none; padding: 6px 12px;
+  font-size: 11.5px; color: ${t.goldBright};
+  background: rgba(28, 22, 62, 0.94); border: 1px solid ${t.gold};
+  border-radius: 8px; box-shadow: 0 10px 26px rgba(6, 4, 20, 0.58);
+  transform: translate(-14px, -14px); display: none; align-items: center; gap: 6px;
+}
+/* 保持结尾括号闭合 */
+.so-wb-sb-badge-compat {
+  border-radius: 99px;
   font-size: 10px;
   font-weight: 700;
   background: ${t.goldSoft};
@@ -710,20 +926,43 @@ a:hover svg:not(.so-custom-svg) {
 .so-c-bl { bottom: 4px; left: 4px; background-image: ${URI_CORNER_GOLD}; transform: scaleY(-1); }
 .so-c-br { bottom: 4px; right: 4px; background-image: ${URI_CORNER_GOLD}; transform: scale(-1, -1); }
 
-/* 6. 对话气泡（用户=木偶金红卡 / AI=少女霜月阅读卡） */
+/* 6. 对话输出与气泡布局（1:1 复刻展示页：双层嵌金画框 + 四角雕花 + 霜月星语章眉 + 对齐歌剧院输入台宽度） */
+[data-testid="conversation-view"] [class*="max-w-3xl"],
+[data-testid="conversation-view"] [class*="max-w-4xl"],
+[data-testid="conversation-view"] [class*="max-w-["] {
+  max-width: min(980px, calc(100% - 24px)) !important;
+}
 [data-testid="user-message-bubble"],
 .agy-user-bubble {
   position: relative !important;
-  background: ${t.userBg} !important;
-  ${blur > 0 ? `backdrop-filter: blur(${Math.max(8, blur - 2)}px) saturate(${sat}) !important;` : ''}
-  border: 1px solid ${t.goldDim} !important;
-  border-radius: 16px 6px 16px 16px !important;
-  box-shadow: inset 0 1px 0 ${t.innerHi}, inset 0 -1px 0 rgba(201, 77, 96, 0.24), ${t.softShadow} !important;
+  background-image: ${URI_ORN_TL}, ${URI_ORN_TR}, ${URI_ORN_BL}, ${URI_ORN_BR},
+    ${dark
+      ? 'radial-gradient(ellipse 80% 100% at 96% 10%, rgba(255, 184, 217, 0.24), transparent 58%), linear-gradient(135deg, rgba(50, 32, 78, 0.72), rgba(28, 22, 56, 0.66))'
+      : 'radial-gradient(ellipse 80% 100% at 96% 10%, rgba(238, 130, 171, 0.16), transparent 58%), linear-gradient(135deg, rgba(253, 241, 246, 0.94), rgba(247, 240, 252, 0.92))'} !important;
+  background-position: 3px 3px, calc(100% - 3px) 3px, 3px calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), 0 0, 0 0 !important;
+  background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 100% 100%, 100% 100% !important;
+  background-repeat: no-repeat !important;
+  ${blur > 0 ? `backdrop-filter: blur(${Math.max(14, blur + 2)}px) saturate(142%) !important;` : ''}
+  border: 1px solid ${dark ? 'rgba(255, 224, 210, 0.44)' : 'rgba(190, 62, 104, 0.34)'} !important;
+  border-radius: 6px !important;
+  padding: 26px 20px 12px 20px !important;
+  box-shadow:
+    0 10px 28px rgba(10, 6, 26, ${dark ? '0.36' : '0.10'}),
+    inset 0 0 0 3.5px ${dark ? 'rgba(14, 10, 32, 0.22)' : 'rgba(255, 255, 255, 0.55)'},
+    inset 0 0 0 4.2px ${dark ? 'rgba(255, 224, 210, 0.26)' : 'rgba(190, 62, 104, 0.20)'} !important;
 }
 [data-testid="user-message-bubble"]::after,
 .agy-user-bubble::after {
-  content: ""; position: absolute; top: 4px; left: 4px; width: 13px; height: 13px;
-  background-image: ${URI_CORNER_GOLD}; background-size: contain; background-repeat: no-repeat; pointer-events: none; opacity: 0.70;
+  content: "✧ 旅者星语";
+  position: absolute;
+  top: 7px;
+  right: 22px;
+  font-size: 9.8px;
+  letter-spacing: 0.16em;
+  color: ${dark ? '#ffc4e2' : '#BE3E68'};
+  opacity: 0.90;
+  pointer-events: none;
+  text-shadow: ${dark ? '0 1px 4px rgba(10, 4, 28, 0.72)' : 'none'};
 }
 ${cfg.showAvatars && sanAvatar !== 'none' ? `
 [data-testid="user-input-step"] { position: relative; }
@@ -740,19 +979,45 @@ ${cfg.showAvatars && sanAvatar !== 'none' ? `
 [data-testid="planner-response-text"],
 [data-testid="agent-response"] > div:has(> .prose, > .markdown-body) {
   position: relative !important;
-  background: ${t.aiBg} !important;
-  ${blur > 0 ? `backdrop-filter: blur(${Math.max(8, blur - 2)}px) saturate(138%) !important;` : ''}
-  border: 1px solid ${t.rimSilver} !important;
-  border-top: 1.5px solid ${t.goldDim} !important;
-  border-radius: 6px 18px 18px 18px !important;
-  padding: 15px 19px !important;
-  box-shadow: inset 0 1px 0 ${t.innerHi}, ${t.softShadow} !important;
+  background-image: ${URI_ORN_TL}, ${URI_ORN_TR}, ${URI_ORN_BL}, ${URI_ORN_BR},
+    ${dark
+      ? 'radial-gradient(ellipse 68% 90% at 8% 14%, rgba(164, 236, 255, 0.22), transparent 56%), radial-gradient(ellipse 64% 84% at 92% 88%, rgba(255, 180, 218, 0.22), transparent 56%), linear-gradient(148deg, rgba(22, 22, 54, 0.72), rgba(34, 20, 56, 0.68))'
+      : 'radial-gradient(ellipse 68% 90% at 8% 14%, rgba(144, 216, 252, 0.16), transparent 56%), radial-gradient(ellipse 64% 84% at 92% 88%, rgba(238, 130, 171, 0.14), transparent 56%), linear-gradient(148deg, rgba(254, 252, 255, 0.94), rgba(248, 244, 254, 0.92))'} !important;
+  background-position: 3px 3px, calc(100% - 3px) 3px, 3px calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), 0 0, 0 0, 0 0 !important;
+  background-size: 30px 30px, 30px 30px, 30px 30px, 30px 30px, 100% 100%, 100% 100%, 100% 100% !important;
+  background-repeat: no-repeat !important;
+  ${blur > 0 ? `backdrop-filter: blur(${Math.max(16, blur + 4)}px) saturate(144%) !important;` : ''}
+  border: 1px solid ${dark ? 'rgba(255, 228, 198, 0.46)' : 'rgba(163, 120, 48, 0.34)'} !important;
+  border-radius: 6px !important;
+  padding: 44px 24px 18px 24px !important;
+  box-shadow:
+    0 14px 40px rgba(10, 6, 26, ${dark ? '0.40' : '0.11'}),
+    inset 0 0 0 3.5px ${dark ? 'rgba(14, 10, 32, 0.22)' : 'rgba(255, 255, 255, 0.62)'},
+    inset 0 0 0 4.2px ${dark ? 'rgba(255, 228, 198, 0.26)' : 'rgba(163, 120, 48, 0.22)'} !important;
 }
 [data-testid="planner-response-text"]::after,
 [data-testid="agent-response"] > div:has(> .prose, > .markdown-body)::after {
-  content: ""; position: absolute; bottom: 4px; right: 4px; width: 13px; height: 13px;
-  background-image: ${URI_CORNER_SILVER}; background-size: contain; background-repeat: no-repeat;
-  transform: scale(-1, -1); pointer-events: none; opacity: 0.65;
+  content: "✦ 霜月奇械 · 星语典录   ShaoOu Prism";
+  position: absolute;
+  top: 10px;
+  left: 24px;
+  right: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 5px;
+  border-bottom: 1px solid ${dark ? 'rgba(255, 226, 194, 0.26)' : 'rgba(163, 120, 48, 0.22)'};
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: ${dark ? '#ffefd0' : '#825B1B'};
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='16' viewBox='0 0 56 16'%3E%3Ctext x='54' y='12' text-anchor='end' font-family='Georgia,serif' font-size='10.5' letter-spacing='1.6' fill='${dark ? '%23c4f4ff' : '%232B7DA8'}'%3EIII · VII%3C/text%3E%3C/svg%3E") right 2px / 56px 16px no-repeat,
+    linear-gradient(90deg, transparent 0%, transparent 46%, rgba(180, 240, 255, 0.42) 52%, rgba(255, 184, 217, 0.30) 84%, transparent 92%) left 52% / 100% 1px no-repeat;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 ${cfg.showAvatars && colAvatar !== 'none' ? `
 [data-testid="planner-response-text"]::before,
@@ -846,11 +1111,16 @@ ${cfg.showAvatars && colAvatar !== 'none' ? `
   ${blur > 0 ? `backdrop-filter: blur(${Math.max(8, blur - 2)}px) saturate(${sat}) !important;` : ''}
   border-color: ${t.rim} !important;
 }
-.agy-inset-shell [data-side-panel-strip] { background: transparent !important; border-bottom: 1px solid ${t.rim} !important; }
+.agy-inset-shell [data-side-panel-strip] { border-bottom: 1px solid ${dark ? 'rgba(214, 188, 255, 0.28)' : 'rgba(136, 102, 188, 0.26)'} !important; }
 [data-testid="swarm-unread-divider"] { border-color: ${t.gold} !important; background: linear-gradient(90deg, transparent, ${t.roseDim}, transparent) !important; }
 
 /* 8. 悬浮输入框：Gemini 圆润大胶囊 × ObsidianPrism 240px 追光棱镜边框 × 少偶双魂 */
-[data-testid="agent-input-box"] { position: relative !important; background: transparent !important; backdrop-filter: none !important; overflow: visible !important; }
+[data-testid="agent-input-box"] { position: relative !important; background: transparent !important; backdrop-filter: none !important; overflow: visible !important; width: 100% !important; max-width: min(1060px, calc(100% - 12px)) !important; margin-left: auto !important; margin-right: auto !important; }
+div:has(> [data-testid="agent-input-box"]),
+[data-testid="agent-input-box"] > div {
+  max-width: min(1060px, calc(100% - 12px)) !important;
+  width: 100% !important;
+}
 [data-testid="agent-input-box"]::before {
   /* 32% 霜月地平线极光（柔光呼吸，失焦自动休眠） */
   content: "";
@@ -877,7 +1147,21 @@ ${cfg.showAvatars && colAvatar !== 'none' ? `
   background-image: none !important;
   box-shadow: none !important;
 }
-.surface-composer { position: relative !important; overflow: visible !important; background: transparent !important; padding: 0 !important; border-radius: 26px !important; }
+.surface-composer {
+  position: relative !important;
+  overflow: visible !important;
+  background: transparent !important;
+  width: 100% !important;
+  max-width: 1060px !important;
+  margin: 10px auto 4px !important;
+  padding: 46px clamp(72px, 11.4%, 122px) 30px clamp(134px, 19.6%, 208px) !important;
+  min-height: 236px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  border-radius: 24px !important;
+  perspective: 1180px !important;
+}
 @keyframes soRailFlow {
   0%   { background-position: 0% 50%; }
   100% { background-position: 220% 50%; }
@@ -888,23 +1172,31 @@ ${cfg.showAvatars && colAvatar !== 'none' ? `
 }
 .surface-composer-card {
   position: relative !important;
+  z-index: 3 !important;
+  min-height: 156px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
   background: ${dark
-    ? 'linear-gradient(132deg, rgba(16, 22, 44, 0.88) 0%, rgba(12, 16, 33, 0.86) 50%, rgba(30, 18, 32, 0.88) 100%)'
-    : 'linear-gradient(132deg, rgba(253, 252, 255, 0.95) 0%, rgba(254, 252, 248, 0.93) 50%, rgba(252, 244, 241, 0.95) 100%)'} !important;
-  ${blur > 0 ? `backdrop-filter: blur(${Math.max(12, blur + 2)}px) saturate(${sat}) brightness(${dark ? '1.05' : '1.02'}) !important;` : ''}
-  border: 1.5px solid ${t.rim} !important;
-  border-radius: 24px !important;
-  padding: 6px 8px 6px 8px !important;
+    ? 'linear-gradient(155deg, rgba(16, 12, 38, 0.50) 0%, rgba(26, 16, 48, 0.62) 100%)'
+    : 'linear-gradient(155deg, rgba(252, 248, 255, 0.88) 0%, rgba(246, 238, 254, 0.90) 100%)'} !important;
+  ${blur > 0 ? `backdrop-filter: blur(8px) saturate(142%) !important;` : ''}
+  border: 1px solid ${dark ? 'rgba(255, 236, 206, 0.44)' : 'rgba(163, 120, 48, 0.36)'} !important;
+  border-radius: 12px !important;
+  padding: 8px 12px 8px 12px !important;
   box-shadow:
-    ${t.shadow},
-    inset 0 0 0 1px ${t.innerHi},
-    inset 18px 0 28px -18px ${dark ? 'rgba(143, 217, 247, 0.22)' : 'rgba(43, 125, 168, 0.12)'},
-    inset -18px 0 28px -18px ${dark ? 'rgba(226, 196, 138, 0.22)' : 'rgba(163, 120, 48, 0.14)'} !important;
+    0 12px 28px rgba(6, 4, 22, ${dark ? '0.46' : '0.14'}),
+    inset 0 1px 0 ${dark ? 'rgba(255, 250, 240, 0.44)' : 'rgba(255, 255, 255, 0.92)'},
+    inset 0 0 0 3px ${dark ? 'rgba(16, 12, 38, 0.22)' : 'rgba(240, 232, 252, 0.42)'} !important;
   transition: border-color 220ms ease, box-shadow 260ms ease !important;
+}
+.surface-composer-card [contenteditable="true"],
+.surface-composer-card textarea {
+  min-height: 76px !important;
 }
 .surface-composer-card > *:not(.so-comp-art):not(.so-corner):not(.so-prism-border) {
   position: relative;
-  z-index: 2;
+  z-index: 3;
 }
 .surface-composer-card::before {
   content: ""; position: absolute; top: -1px; left: 28px; right: 28px; height: 2px; pointer-events: none; z-index: 5;
@@ -922,7 +1214,7 @@ ${cfg.showAvatars && colAvatar !== 'none' ? `
 .so-prism-border {
   position: absolute;
   inset: -1.5px;
-  border-radius: 24px;
+  border-radius: 12px;
   padding: 1.5px;
   pointer-events: none;
   z-index: 6;
@@ -1442,31 +1734,8 @@ ${cfg.showAvatars && colAvatar !== 'none' ? `
 .surface-composer-card textarea::selection {
   background: ${dark ? 'rgba(238, 130, 171, 0.34)' : 'rgba(190, 62, 104, 0.22)'} !important;
 }
-/* 输入框顶部左侧「少偶」浮雕铭牌（与右上双桌宠左右平衡） */
-.so-comp-crest {
-  position: absolute;
-  left: 20px;
-  bottom: calc(100% - 1px);
-  z-index: 60;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 21px;
-  padding: 0 10px 0 8px;
-  border-radius: 10px 10px 0 0;
-  border: 1px solid ${t.rim};
-  border-bottom: 0;
-  background: ${dark
-    ? 'linear-gradient(135deg, rgba(18, 25, 50, 0.92) 0%, rgba(28, 20, 40, 0.90) 100%)'
-    : 'linear-gradient(135deg, rgba(254, 252, 248, 0.95) 0%, rgba(249, 243, 234, 0.94) 100%)'};
-  color: ${t.gold};
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  pointer-events: none;
-  user-select: none;
-  box-shadow: inset 0 1px 0 ${t.innerHi}, 0 -4px 14px rgba(0, 0, 0, ${dark ? '0.26' : '0.06'});
-}
+/* 输入框旧铭牌隐去（已由九幕歌剧院穹顶 III ✦ VII 雕花纹章接管） */
+.so-comp-crest { display: none !important; }
 .so-comp-crest .so-crest-sep { color: ${t.rose}; opacity: 0.85; }
 .so-comp-crest svg { width: 11px; height: 11px; flex-shrink: 0; }
 /* 输入框底部工具栏内嵌 Hana 快捷控件（紧贴 Gemini Neon 高 右侧，原生融为一体！） */
@@ -1519,52 +1788,88 @@ ${cfg.showAvatars && colAvatar !== 'none' ? `
   color: ${dark ? '#FFD7E6' : '#A62351'};
   background: ${t.roseDim};
 }
-/* 输入框内部双魂暗纹层（左：少女六翼霜月 / 右：木偶动态发条齿轮） */
-.so-comp-art {
+/* v10.0 1:1 复刻九幕典藏纸雕立体书输入框（《霜月圣堂与枫丹奇械歌剧院》S1–S9 + 双实动钟表画布 + S10 浮光花瓣） */
+.so-diorama-back,
+.so-diorama-front {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  overflow: hidden;
   pointer-events: none;
-  z-index: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
 }
-.so-comp-art-left {
+.so-diorama-back  { z-index: 1; }
+.so-diorama-front { z-index: 5; }
+.so-diorama-halo {
   position: absolute;
-  left: -8px;
-  top: -10px;
-  width: 155px;
-  height: 115px;
-  color: ${dark ? '#AEE3FA' : '#3E7299'};
-  animation: soCompFeatherFloat 6.5s ease-in-out infinite;
+  inset: -18px -26px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 36% 78% at 20% 48%, rgba(164, 240, 255, ${dark ? '0.42' : '0.24'}), transparent 72%),
+    radial-gradient(ellipse 46% 74% at 52% 46%, rgba(255, 178, 218, ${dark ? '0.30' : '0.18'}), transparent 74%),
+    radial-gradient(ellipse 38% 72% at 86% 52%, rgba(255, 224, 166, ${dark ? '0.28' : '0.18'}), transparent 72%);
+  filter: blur(20px);
 }
-.so-comp-art-right {
+.so-pb-sheet {
   position: absolute;
-  right: -10px;
-  bottom: -14px;
-  width: 165px;
-  height: 115px;
-  color: ${dark ? '#E2C48A' : '#9E7328'};
-  opacity: ${dark ? '0.18' : '0.13'};
-  transition: opacity 260ms ease;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+  pointer-events: none;
 }
-.surface-composer-card:focus-within .so-comp-art-right { opacity: ${dark ? '0.26' : '0.19'}; }
-.so-comp-art-right .so-cg-cw  { animation: soSpinCW 26s linear infinite; transform-origin: center; transform-box: fill-box; }
-.so-comp-art-right .so-cg-ccw { animation: soSpinCCW 17s linear infinite; transform-origin: center; transform-box: fill-box; }
-.surface-composer-card.so-typing .so-comp-art-right .so-cg-cw  { animation-duration: 5.5s; }
-.surface-composer-card.so-typing .so-comp-art-right .so-cg-ccw { animation-duration: 3.6s; }
+.so-pb-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  overflow: visible;
+}
+.so-pb-s2-sh { filter: drop-shadow(0 5px 8px rgba(12, 8, 36, 0.44)); }
+.so-pb-s3-sh { filter: drop-shadow(0 6px 10px rgba(10, 6, 32, 0.56)); }
+.so-pb-s4-sh { filter: drop-shadow(0 7px 12px rgba(8, 4, 28, 0.64)); }
+.so-pb-s5-sh { filter: drop-shadow(0 9px 14px rgba(6, 3, 24, 0.74)); }
+.so-pb-s6-sh { filter: drop-shadow(0 10px 16px rgba(5, 3, 20, 0.78)); }
+.so-pb-s7-sh { filter: drop-shadow(0 12px 18px rgba(4, 2, 18, 0.84)); }
+.so-pb-s8-sh { filter: drop-shadow(0 13px 20px rgba(3, 1, 14, 0.88)); }
+.so-pb-s9-sh { filter: drop-shadow(0 16px 26px rgba(2, 1, 12, 0.94)); }
+.so-pb-deep-clock {
+  position: absolute;
+  left: 3.16%; top: 21.8%;
+  width: 20.21%; height: 69.5%;
+  pointer-events: none;
+}
+.so-pb-rose-gear {
+  position: absolute;
+  left: 4.95%; top: 27.6%;
+  width: 16.63%; height: 50.8%;
+  pointer-events: none;
+}
+.so-pb-motes {
+  position: absolute;
+  inset: -18px -28px;
+  width: calc(100% + 56px);
+  height: calc(100% + 36px);
+  pointer-events: none;
+}
+@keyframes soPbLanternSway {
+  0%, 100% { transform: rotate(-2.2deg); }
+  50%      { transform: rotate(2.2deg); }
+}
+.so-pb-lantern { transform-origin: 877px 56px; animation: soPbLanternSway 5.4s ease-in-out infinite; }
 .so-comp-engraving {
   position: absolute;
   left: 50%;
-  bottom: 5px;
+  bottom: 4px;
   transform: translateX(-50%);
   font-size: 9px;
   letter-spacing: 0.22em;
-  color: ${t.gold};
-  opacity: 0.26;
+  color: ${t.goldBright};
+  opacity: 0.56;
   white-space: nowrap;
-  transition: opacity 240ms ease;
+  pointer-events: none;
+  text-shadow: 0 1px 6px rgba(10, 4, 30, 0.92);
 }
-.surface-composer-card:focus-within .so-comp-engraving { opacity: 0.48; }
 /* 底部工具栏按钮微光镀金药丸 */
 .surface-composer-card button:not([aria-label*="Send"]):not([aria-label*="发送"]):not([type="submit"]):hover {
   background: ${dark ? 'rgba(226, 196, 138, 0.13)' : 'rgba(163, 120, 48, 0.11)'} !important;
@@ -1667,8 +1972,8 @@ ${cfg.showAvatars && colAvatar !== 'none' ? `
 }
 .so-pet-dock {
   position: absolute;
-  right: 18px;
-  bottom: calc(100% - 5px);
+  right: 26px;
+  bottom: calc(100% - 38px);
   z-index: 65;
   display: inline-flex;
   align-items: flex-end;
@@ -2238,7 +2543,9 @@ ${bundle.userCss || ''}
         const veil = document.createElement('div');
         veil.className = 'so-wp-veil';
         veil.style.cssText = 'position:absolute;inset:0;z-index:4;transition:background 320ms ease;';
-        wpLayer.append(base, slotA, slotB, veil);
+        const topVeil = document.createElement('div');
+        topVeil.className = 'so-topbar-veil';
+        wpLayer.append(base, slotA, slotB, veil, topVeil);
         document.body.prepend(wpLayer);
         wpSlots = [slotA, slotB];
         wpActiveSlot = 0;
@@ -2364,7 +2671,7 @@ ${bundle.userCss || ''}
 
     function enhanceDom() {
       try {
-        // 1. Titlebar ShaoOu crest
+        // 1. Titlebar ShaoOu crest + Topbar high-contrast button/close-icon tagging
         const titleBar = document.querySelector('[data-testid="title-menu-bar"]');
         if (titleBar && !titleBar.querySelector('.so-title-crest')) {
           const crest = document.createElement('span');
@@ -2372,6 +2679,14 @@ ${bundle.userCss || ''}
           crest.innerHTML = `${SVG_CREST}<span>少偶 · 霜月奇械</span>`;
           titleBar.prepend(crest);
         }
+        document.querySelectorAll('header button, [data-side-panel-strip] button, [role="tab"] button, button[aria-label*="Close"], button[aria-label*="关闭"], button[title*="Close"], button[title*="关闭"]').forEach((btn) => {
+          try {
+            const rc = btn.getBoundingClientRect();
+            if (rc.width > 0 && rc.height > 0 && rc.top >= -2 && rc.bottom <= 56) {
+              btn.setAttribute('data-so-topbar-hit', '1');
+            }
+          } catch {}
+        });
 
         // 2. Home Greeting rotating gallery card
         const greeting = document.querySelector('[data-testid="home-greeting"]');
@@ -2444,43 +2759,437 @@ ${bundle.userCss || ''}
               card.appendChild(sp);
             });
           }
-          if (!card.querySelector('.so-comp-art')) {
-            const art = document.createElement('div');
-            art.className = 'so-comp-art';
-            art.innerHTML = `
-              <svg class="so-comp-art-left so-custom-svg" viewBox="0 0 180 130" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="44" cy="48" r="40" stroke="currentColor" stroke-width="0.7" stroke-dasharray="3 4" opacity="0.55"/>
-                <path d="M40 20 A26 26 0 1 0 40 72 A19 26 0 1 1 40 20 Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1"/>
-                <path d="M58 34 C76 18, 102 18, 122 30 C104 34, 88 42, 72 52 Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="0.8"/>
-                <path d="M54 50 C76 42, 98 46, 114 58 C96 58, 80 62, 64 68 Z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="0.75"/>
-                <path d="M44 68 C62 66, 82 72, 94 84 C78 82, 62 82, 48 84 Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="0.7"/>
-                <path d="M98 18 L100 24 L106 26 L100 28 L98 34 L96 28 L90 26 L96 24 Z" fill="#EE82AB" fill-opacity="0.85"/>
-                <circle cx="128" cy="44" r="2.2" fill="#EE82AB" fill-opacity="0.7"/>
-              </svg>
-              <svg class="so-comp-art-right so-custom-svg" viewBox="0 0 190 130" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <g class="so-cg-cw">
-                  <circle cx="136" cy="78" r="36" stroke="currentColor" stroke-width="1.3" stroke-dasharray="7 5"/>
-                  <circle cx="136" cy="78" r="26" stroke="currentColor" stroke-width="1" opacity="0.8"/>
-                  <circle cx="136" cy="78" r="10" stroke="#EE82AB" stroke-width="1.2"/>
-                  <path d="M136 42V52M136 104V114M100 78H110M162 78H172M111 53L118 60M154 96L161 103M161 53L154 60M118 96L111 103" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                </g>
-                <g class="so-cg-ccw">
-                  <circle cx="84" cy="96" r="21" stroke="currentColor" stroke-width="1.15" stroke-dasharray="5 4"/>
-                  <circle cx="84" cy="96" r="8" stroke="currentColor" stroke-width="1"/>
-                  <path d="M84 75V81M84 111V117M63 96H69M99 96H105" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                </g>
-                <polygon points="104,42 108,48 104,54 100,48" fill="currentColor" opacity="0.65"/>
-              </svg>
-              <span class="so-comp-engraving">✦ 霜月与奇械的茶会席 ✦</span>
-            `;
-            card.prepend(art);
-          }
+          // 1:1 Collector's 9-Sheet Paper-Cut Pop-Up Book Lightbox mounted on .surface-composer!
+          const oldArt = card.querySelector('.so-comp-art');
+          if (oldArt) oldArt.remove();
           const host = card.closest('.surface-composer') || card.parentElement;
-          if (host && !host.querySelector('.so-comp-crest')) {
-            const crest = document.createElement('div');
-            crest.className = 'so-comp-crest';
-            crest.innerHTML = `<svg class="so-custom-svg" viewBox="0 0 16 16" fill="none"><path d="M9.5 2.5 A5.5 5.5 0 1 0 9.5 13.5 A4.1 5.5 0 1 1 9.5 2.5 Z" fill="#DCE8FF"/></svg><span>III</span><span class="so-crest-sep">✦</span><span>霜月奇械</span><span class="so-crest-sep">✦</span><span>VII</span>${SVG_MINI_GEAR}`;
-            host.appendChild(crest);
+          if (host) {
+            const oldPros = host.querySelector('.so-comp-proscenium');
+            if (oldPros) oldPros.remove();
+            if (!document.getElementById('so-pb-svg-defs')) {
+              const defsHost = document.createElement('div');
+              defsHost.id = 'so-pb-svg-defs';
+              defsHost.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;';
+              defsHost.innerHTML = `<svg width="0" height="0" xmlns="http://www.w3.org/2000/svg"><defs>
+                <g id="soPbGrandCamellia">
+                  <path d="M -6,2 C -26,-10 -38,-4 -42,10 C -28,12 -16,10 -6,2 Z" fill="#170e34" stroke="#9beaff" stroke-width="0.8"/>
+                  <path d="M 6,2 C 26,-10 38,-4 42,10 C 28,12 16,10 6,2 Z" fill="#170e34" stroke="#ffe4b8" stroke-width="0.8"/>
+                  <path d="M 0,-6 C -8,-26 4,-38 18,-36 C 14,-22 10,-12 0,-6 Z" fill="#1b103a" stroke="#ffb8d9" stroke-width="0.8"/>
+                  <g fill="#211444" stroke="#d4f6ff" stroke-width="0.8">
+                    <path d="M 0,0 C -12,-18 -28,-12 -22,4 C -14,5 -6,3 0,0 Z"/>
+                    <path d="M 0,0 C 12,-18 28,-12 22,4 C 14,5 6,3 0,0 Z" stroke="#ffe6be"/>
+                    <path d="M 0,0 C -20,-4 -24,18 -6,22 C -3,14 -1,6 0,0 Z" stroke="#ffb8da"/>
+                    <path d="M 0,0 C 20,-4 24,18 6,22 C 3,14 1,6 0,0 Z" stroke="#ffb8da"/>
+                    <path d="M 0,0 C -12,-24 12,-24 0,0 Z" stroke="#fff2fa"/>
+                    <path d="M 0,0 C -10,22 10,22 0,0 Z" stroke="#d4f6ff"/>
+                  </g>
+                  <g fill="#311d5e" stroke="#ffc6e4" stroke-width="0.82">
+                    <path d="M 0,0 C -12,-12 -14,4 -4,12 C 0,6 0,2 0,0 Z"/>
+                    <path d="M 0,0 C 12,-12 14,4 4,12 C 0,6 0,2 0,0 Z" stroke="#ffefd0"/>
+                    <path d="M 0,0 C -10,-14 10,-14 0,0 Z" stroke="#fff8fc"/>
+                    <path d="M 0,0 C -8,14 8,14 0,0 Z"/>
+                  </g>
+                  <circle cx="0" cy="0" r="5.5" fill="#462878" stroke="#fff4e6" stroke-width="0.8"/>
+                  <circle cx="0" cy="0" r="2.2" fill="#fff6de"/>
+                </g>
+                <clipPath id="soPbGrandOperaClip">
+                  <path d="M 18,324 Q 0,324 0,306 L 0,66 Q 0,48 18,48 L 246,48 Q 292,48 326,32 Q 396,12 475,4 Q 554,12 624,32 Q 658,48 704,48 L 932,48 Q 950,48 950,66 L 950,306 Q 950,324 932,324 Z"/>
+                </clipPath>
+              </defs></svg>`;
+              document.body.appendChild(defsHost);
+            }
+            if (!host.querySelector('.so-diorama-back')) {
+              const back = document.createElement('div');
+              back.className = 'so-diorama-back';
+              back.innerHTML = `
+                <div class="so-diorama-halo"></div>
+                <!-- S1: Radiant Moonlit Sky, Aurora Rings & Constellation Diffuser -->
+                <div class="so-pb-sheet" data-z="-52" data-par="-0.64">
+                  <svg class="so-pb-svg so-custom-svg" viewBox="0 0 950 326" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="soPbS1Sky" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#86eaff"/><stop offset="28%" stop-color="#c6dcff"/><stop offset="58%" stop-color="#ffc0e0"/><stop offset="100%" stop-color="#ffe2b4"/></linearGradient>
+                      <radialGradient id="soPbS1MoonGlow" cx="18.5%" cy="50%" r="54%"><stop offset="0%" stop-color="#ffffff" stop-opacity="1.0"/><stop offset="22%" stop-color="#e4fbff" stop-opacity="0.96"/><stop offset="52%" stop-color="#ffc8e4" stop-opacity="0.72"/><stop offset="84%" stop-color="#6c52a4" stop-opacity="0.56"/><stop offset="100%" stop-color="#36246c" stop-opacity="0.90"/></radialGradient>
+                      <radialGradient id="soPbS1Sunset" cx="86%" cy="44%" r="36%"><stop offset="0%" stop-color="#fff2d2" stop-opacity="0.80"/><stop offset="48%" stop-color="#ffb6da" stop-opacity="0.38"/><stop offset="100%" stop-color="#36246c" stop-opacity="0"/></radialGradient>
+                    </defs>
+                    <g clip-path="url(#soPbGrandOperaClip)">
+                      <rect width="950" height="326" fill="url(#soPbS1Sky)"/>
+                      <rect width="950" height="326" fill="url(#soPbS1MoonGlow)"/>
+                      <rect width="950" height="326" fill="url(#soPbS1Sunset)"/>
+                      <circle cx="126" cy="174" r="96" fill="rgba(255,255,255,0.16)"/>
+                      <circle cx="126" cy="174" r="78" fill="rgba(255,255,255,0.24)" stroke="rgba(255,255,255,0.45)" stroke-width="0.6" stroke-dasharray="3 5"/>
+                      <circle cx="126" cy="174" r="58" fill="#ffffff" opacity="0.98"/>
+                      <path d="M 104,136 Q 126,152 114,176 Q 134,190 120,214 A 58,58 0 0 1 104,136 Z" fill="rgba(156,224,255,0.24)"/>
+                      <g stroke="rgba(255,252,248,0.34)" stroke-width="0.55" fill="none">
+                        <polyline points="324,58 378,42 442,50 496,34 562,48 618,40"/>
+                        <polyline points="776,74 824,62 868,84 842,118"/>
+                      </g>
+                      <g fill="#ffffff" opacity="0.94">
+                        <circle cx="324" cy="58" r="1.6"/><circle cx="378" cy="42" r="1.8"/><circle cx="442" cy="50" r="1.4"/>
+                        <circle cx="496" cy="34" r="1.7"/><circle cx="562" cy="48" r="1.5"/><circle cx="618" cy="40" r="1.8"/>
+                        <circle cx="776" cy="74" r="1.5"/><circle cx="824" cy="62" r="2.0"/><circle cx="868" cy="84" r="1.5"/>
+                        <polygon points="824,54 826,61 833,63 826,65 824,72 822,65 815,63 822,61" fill="#fffdf8"/>
+                        <polygon points="378,34 379.8,40 386,41.8 379.8,43.6 378,49.6 376.2,43.6 370,41.8 376.2,40" fill="#ffffff"/>
+                      </g>
+                    </g>
+                  </svg>
+                </div>
+                <!-- S2: Triple-Tier Rolling Cloud Sea & Distant Fontaine Aqueduct -->
+                <div class="so-pb-sheet so-pb-s2-sh" data-z="-42" data-par="-0.50">
+                  <svg class="so-pb-svg so-custom-svg" viewBox="0 0 950 326" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="soPbS2Cloud" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#b4dcfa" stop-opacity="0.72"/><stop offset="50%" stop-color="#dab0e2" stop-opacity="0.64"/><stop offset="100%" stop-color="#e8bed6" stop-opacity="0.70"/></linearGradient>
+                      <linearGradient id="soPbS2Horizon" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#8b76c2"/><stop offset="100%" stop-color="#5d4996"/></linearGradient>
+                    </defs>
+                    <g clip-path="url(#soPbGrandOperaClip)">
+                      <path d="M -10,0 L 960,0 L 960,96 Q 906,112 856,84 Q 804,58 750,82 Q 684,108 614,76 Q 544,44 475,68 Q 406,44 336,76 Q 272,102 212,72 Q 144,40 76,78 Q 34,98 -10,82 Z" fill="url(#soPbS2Cloud)" stroke="rgba(255,250,255,0.62)" stroke-width="0.95"/>
+                      <path d="M -10,330 L -10,224 Q 44,198 98,214 Q 152,230 206,204 Q 262,178 320,206 Q 388,232 462,202 Q 536,176 612,206 Q 682,232 746,202 L 746,192 L 960,192 L 960,330 Z" fill="url(#soPbS2Horizon)" stroke="rgba(232,248,255,0.66)" stroke-width="1.0"/>
+                      <g fill="#ffdfea" opacity="0.62">
+                        <path d="M 762,222 L 762,204 Q 770,196 778,204 L 778,222 Z"/>
+                        <path d="M 790,222 L 790,204 Q 798,196 806,204 L 806,222 Z"/>
+                        <path d="M 818,222 L 818,204 Q 826,196 834,204 L 834,222 Z"/>
+                        <path d="M 846,222 L 846,204 Q 854,196 862,204 L 862,222 Z"/>
+                        <path d="M 874,222 L 874,204 Q 882,196 890,204 L 890,222 Z"/>
+                      </g>
+                    </g>
+                  </svg>
+                </div>
+                <!-- S3: Fontaine Grand Cathedral Spires, Flying Buttresses & Candlelit Windows -->
+                <div class="so-pb-sheet so-pb-s3-sh" data-z="-32" data-par="-0.38">
+                  <svg class="so-pb-svg so-custom-svg" viewBox="0 0 950 326" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="soPbS3Cathedral" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#60499e"/><stop offset="55%" stop-color="#45327c"/><stop offset="100%" stop-color="#312260"/></linearGradient>
+                    </defs>
+                    <g clip-path="url(#soPbGrandOperaClip)">
+                      <path d="M -10,330 L -10,234 Q 42,210 92,226 Q 138,240 184,216 Q 214,200 242,216 L 244,166 L 252,120 L 260,166 L 268,166 L 268,194 L 284,194 L 284,154 L 292,130 L 300,154 L 304,216 Q 364,234 426,214 Q 475,196 524,214 Q 586,236 654,214 Q 714,194 764,210 L 768,150 L 777,98 L 786,150 L 796,150 L 796,174 L 812,174 L 812,124 L 826,64 L 840,124 L 850,124 L 850,172 L 864,172 L 864,132 L 875,92 L 886,132 L 896,184 Q 922,176 960,192 L 960,330 Z" fill="url(#soPbS3Cathedral)" stroke="rgba(232,246,255,0.70)" stroke-width="1.05"/>
+                      <g stroke="rgba(255,236,204,0.78)" fill="none" stroke-width="0.95">
+                        <path d="M 792,158 Q 802,138 812,136"/><path d="M 860,158 Q 850,138 840,136"/>
+                        <line x1="826" y1="52" x2="826" y2="66"/><line x1="821" y1="57" x2="831" y2="57"/>
+                        <line x1="777" y1="88" x2="777" y2="100"/><line x1="875" y1="82" x2="875" y2="94"/><line x1="252" y1="110" x2="252" y2="122"/>
+                      </g>
+                      <g fill="#fff2cc" opacity="0.92">
+                        <rect x="775.5" y="128" width="3" height="12" rx="1.5"/>
+                        <rect x="823.5" y="100" width="5" height="18" rx="2.5"/>
+                        <rect x="818" y="126" width="3.5" height="14" rx="1.8"/><rect x="824.2" y="126" width="3.6" height="16" rx="1.8"/><rect x="830.5" y="126" width="3.5" height="14" rx="1.8"/>
+                        <rect x="823.5" y="150" width="5" height="14" rx="2.5"/><rect x="873.5" y="122" width="3" height="13" rx="1.5"/><rect x="250.5" y="144" width="3" height="11" rx="1.5"/>
+                      </g>
+                    </g>
+                  </svg>
+                </div>
+                <!-- S4: Sandrone Deep Clockwork Sub-Gears & Live Swinging Star-Pendulum -->
+                <div class="so-pb-sheet so-pb-s4-sh" data-z="-22" data-par="-0.28">
+                  <canvas class="so-pb-deep-clock"></canvas>
+                </div>
+                <!-- S5: Carved Stone Gothic Tracery Wall + Live 8-Petal Rose-Window Clockwork -->
+                <div class="so-pb-sheet so-pb-s5-sh" data-z="-12" data-par="-0.16">
+                  <svg class="so-pb-svg so-custom-svg" viewBox="0 0 950 326" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="soPbS5Stone" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#44307c"/><stop offset="100%" stop-color="#2a1c56"/></linearGradient>
+                      <mask id="soPbS5WallMask">
+                        <rect width="950" height="326" fill="white"/>
+                        <circle cx="126" cy="174" r="68" fill="black"/>
+                        <path d="M 200,294 L 200,96 Q 200,56 254,56 L 406,56 Q 475,38 544,56 L 784,56 Q 832,56 832,96 L 832,294 Z" fill="black"/>
+                        <path d="M 844,282 L 844,122 Q 877,58 910,122 L 910,282 Z" fill="black"/>
+                        <circle cx="204" cy="76" r="8" fill="black"/><circle cx="834" cy="76" r="8" fill="black"/>
+                      </mask>
+                    </defs>
+                    <g clip-path="url(#soPbGrandOperaClip)">
+                      <rect width="950" height="326" fill="url(#soPbS5Stone)" mask="url(#soPbS5WallMask)"/>
+                      <circle cx="126" cy="174" r="68" fill="none" stroke="rgba(255,238,206,0.86)" stroke-width="1.5"/>
+                      <circle cx="126" cy="174" r="75" fill="none" stroke="rgba(180,240,255,0.44)" stroke-width="0.75" stroke-dasharray="3 4"/>
+                      <path d="M 200,294 L 200,96 Q 200,56 254,56 L 406,56 Q 475,38 544,56 L 784,56 Q 832,56 832,96 L 832,294" fill="none" stroke="rgba(255,228,204,0.62)" stroke-width="1.25"/>
+                      <path d="M 844,282 L 844,122 Q 877,58 910,122 L 910,282 Z" fill="none" stroke="rgba(255,232,196,0.78)" stroke-width="1.25"/>
+                      <path d="M 846,132 Q 862,106 877,120 Q 892,106 908,132" fill="none" stroke="rgba(255,228,192,0.58)" stroke-width="0.9"/>
+                      <circle cx="877" cy="96" r="9" fill="none" stroke="rgba(255,236,204,0.66)" stroke-width="0.85"/>
+                      <circle cx="204" cy="76" r="8" fill="none" stroke="rgba(180,240,255,0.65)" stroke-width="0.9"/>
+                      <circle cx="834" cy="76" r="8" fill="none" stroke="rgba(255,228,190,0.65)" stroke-width="0.9"/>
+                    </g>
+                  </svg>
+                  <canvas class="so-pb-rose-gear"></canvas>
+                </div>
+                <!-- S6: Swaying Gothic Star-Chandelier & Upper Nave Crystal Drops -->
+                <div class="so-pb-sheet so-pb-s6-sh" data-z="-4" data-par="0.0">
+                  <svg class="so-pb-svg so-custom-svg" viewBox="0 0 950 326" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                    <g clip-path="url(#soPbGrandOperaClip)">
+                      <g class="so-pb-lantern">
+                        <line x1="877" y1="56" x2="877" y2="96" stroke="#ffefd0" stroke-width="0.9" opacity="0.86"/>
+                        <path d="M 864,108 Q 877,92 890,108 Q 877,124 864,108 Z" fill="#2a1b56" stroke="#ffefd0" stroke-width="1.0"/>
+                        <polygon points="877,96 884,108 877,122 870,108" fill="#321e60" stroke="#ffeac4" stroke-width="0.9"/>
+                        <polygon points="877,102 881,108 877,115 873,108" fill="#fff6d4"/>
+                        <line x1="877" y1="122" x2="877" y2="136" stroke="#ffb8d9" stroke-width="0.7"/>
+                        <polygon points="877,135 880,140 877,145 874,140" fill="#d8faff"/>
+                      </g>
+                      <g stroke="rgba(216,246,255,0.75)" stroke-width="0.72">
+                        <line x1="392" y1="48" x2="392" y2="74"/><polygon points="392,72 395,77 392,82 389,77" fill="#d8faff"/>
+                        <line x1="558" y1="48" x2="558" y2="74"/><polygon points="558,72 561,77 558,82 555,77" fill="#ffd4ea"/>
+                      </g>
+                    </g>
+                  </svg>
+                </div>
+              `;
+              host.prepend(back);
+            }
+            if (!host.querySelector('.so-diorama-front')) {
+              const front = document.createElement('div');
+              front.className = 'so-diorama-front';
+              front.innerHTML = `
+                <!-- S7: 12-Feather Layered Columbina Seraph Wings + Opera Curtains + Multi-Arch Gothic Balustrade -->
+                <div class="so-pb-sheet so-pb-s7-sh" data-z="10" data-par="0.22">
+                  <svg class="so-pb-svg so-custom-svg" viewBox="0 0 950 326" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="soPbS7Velvet" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#2b1b58"/><stop offset="100%" stop-color="#170e36"/></linearGradient>
+                      <linearGradient id="soPbS7Rim" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#dafaff"/><stop offset="50%" stop-color="#ffb8da"/><stop offset="100%" stop-color="#ffeac4"/></linearGradient>
+                    </defs>
+                    <g clip-path="url(#soPbGrandOperaClip)">
+                      <g fill="url(#soPbS7Velvet)" stroke="url(#soPbS7Rim)" stroke-width="1.05" stroke-linejoin="round" transform="translate(-26, 0) scale(0.86, 1)">
+                        <path d="M 38,164 C 34,80 90,46 190,54 C 140,66 106,92 90,128 C 72,118 52,132 38,164 Z"/>
+                        <path d="M 34,182 C 42,124 80,88 140,72 C 106,100 88,130 82,162 C 64,152 48,164 34,182 Z"/>
+                        <path d="M 52,158 C 60,118 86,92 122,82 C 98,104 86,126 84,150 Z" fill="#321f64"/>
+                        <path d="M 148,54 C 194,48 242,58 278,80 C 238,70 202,68 166,72 Z"/>
+                        <path d="M 110,64 C 152,52 198,56 234,74 C 198,68 162,68 128,74 Z" fill="#2f1d5e"/>
+                        <path d="M 40,122 C 56,74 96,50 144,48 C 108,62 80,84 64,114 Z" fill="#36226c"/>
+                        <path d="M 38,186 C 46,256 108,292 204,282 C 148,272 108,246 90,206 C 72,216 52,204 38,186 Z"/>
+                        <path d="M 34,212 C 58,264 110,288 172,286 C 128,274 96,250 82,218 C 64,224 48,220 34,212 Z"/>
+                        <path d="M 54,196 C 64,234 90,256 126,266 C 102,248 88,226 84,202 Z" fill="#321f64"/>
+                        <path d="M 158,282 C 202,286 244,274 280,258 C 242,266 204,268 170,266 Z"/>
+                        <path d="M 114,274 C 156,282 200,278 236,264 C 198,270 162,270 130,266 Z" fill="#2f1d5e"/>
+                        <path d="M 42,232 C 62,268 102,286 146,286 C 110,274 84,256 66,232 Z" fill="#36226c"/>
+                      </g>
+                      <path d="M 926,50 L 880,50 C 888,96 898,132 926,160 Z" fill="url(#soPbS7Velvet)" stroke="rgba(255,232,196,0.78)" stroke-width="1.05"/>
+                      <path d="M 926,154 C 898,174 888,214 892,284 L 926,284 Z" fill="url(#soPbS7Velvet)" stroke="rgba(255,196,226,0.74)" stroke-width="1.05"/>
+                      <path d="M 894,154 Q 908,164 924,158" fill="none" stroke="#ffefd0" stroke-width="1.4"/>
+                      <line x1="896" y1="156" x2="896" y2="184" stroke="#ffefd0" stroke-width="0.9"/>
+                      <polygon points="896,182 900,192 892,192" fill="#ffe4b0"/>
+                      <path d="M 0,288 L 950,288 L 950,326 L 0,326 Z" fill="url(#soPbS7Velvet)"/>
+                      <line x1="20" y1="288" x2="930" y2="288" stroke="url(#soPbS7Rim)" stroke-width="1.25"/>
+                      <line x1="20" y1="294" x2="930" y2="294" stroke="rgba(255,234,200,0.34)" stroke-width="0.65"/>
+                      <g fill="rgba(180,240,255,0.24)" stroke="rgba(255,236,204,0.62)" stroke-width="0.82">
+                        <path d="M 278,314 L 278,296 Q 288,286 298,296 L 298,314 Z"/>
+                        <path d="M 326,314 L 326,296 Q 336,286 346,296 L 346,314 Z"/>
+                        <path d="M 374,314 L 374,296 Q 384,286 394,296 L 394,314 Z"/>
+                        <path d="M 422,314 L 422,296 Q 432,286 442,296 L 442,314 Z"/>
+                        <path d="M 470,314 L 470,296 Q 480,286 490,296 L 490,314 Z"/>
+                        <path d="M 518,314 L 518,296 Q 528,286 538,296 L 538,314 Z"/>
+                        <path d="M 566,314 L 566,296 Q 576,286 586,296 L 586,314 Z"/>
+                        <path d="M 614,314 L 614,296 Q 624,286 634,296 L 634,314 Z"/>
+                        <path d="M 662,314 L 662,296 Q 672,286 682,296 L 682,314 Z"/>
+                        <path d="M 710,314 L 710,296 Q 720,286 730,296 L 730,314 Z"/>
+                        <path d="M 758,314 L 758,296 Q 768,286 778,296 L 778,314 Z"/>
+                        <path d="M 806,314 L 806,296 Q 816,286 826,296 L 826,314 Z"/>
+                        <polygon points="312,296 315.5,300 312,304 308.5,300" fill="#ffb8d9"/>
+                        <polygon points="408,296 411.5,300 408,304 404.5,300" fill="#b4f0ff"/>
+                        <polygon points="504,296 507.5,300 504,304 500.5,300" fill="#ffefd0"/>
+                        <polygon points="600,296 603.5,300 600,304 596.5,300" fill="#ffb8d9"/>
+                        <polygon points="696,296 699.5,300 696,304 692.5,300" fill="#b4f0ff"/>
+                        <polygon points="792,296 795.5,300 792,304 788.5,300" fill="#ffefd0"/>
+                      </g>
+                    </g>
+                  </svg>
+                </div>
+                <!-- S8: Baroque Botanical Archway — Blooming Camellia Clusters, Vines & Pearl Festoons -->
+                <div class="so-pb-sheet so-pb-s8-sh" data-z="20" data-par="0.34">
+                  <svg class="so-pb-svg so-custom-svg" viewBox="0 0 950 326" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                    <g clip-path="url(#soPbGrandOperaClip)">
+                      <g fill="none" stroke="rgba(255,244,224,0.86)" stroke-width="1.15" stroke-dasharray="1.8 4.2" stroke-linecap="round">
+                        <path d="M 274,64 Q 336,88 398,60"/><path d="M 398,60 Q 436,78 475,64"/>
+                        <path d="M 475,64 Q 514,78 552,60"/><path d="M 552,60 Q 614,88 676,64"/><path d="M 676,64 Q 736,82 794,64"/>
+                      </g>
+                      <g>
+                        <polygon points="336,76 339.5,82 336,89 332.5,82" fill="#d8faff" stroke="#fff" stroke-width="0.45"/>
+                        <polygon points="475,68 479,75 475,83 471,75" fill="#ffb8d9" stroke="#fff" stroke-width="0.45"/>
+                        <polygon points="614,76 617.5,82 614,89 610.5,82" fill="#ffefd0" stroke="#fff" stroke-width="0.45"/>
+                      </g>
+                      <g fill="none" stroke-linecap="round">
+                        <path d="M 54,104 C 66,76 92,62 128,60 C 110,72 94,84 88,96" stroke="#b6f2ff" stroke-width="1.1" opacity="0.82"/>
+                        <path d="M 896,248 C 880,276 852,292 812,294 C 832,282 848,270 854,256" stroke="#ffe4b8" stroke-width="1.1" opacity="0.82"/>
+                        <path d="M 896,104 C 884,78 860,64 826,60" stroke="#ffb8d9" stroke-width="1.0" opacity="0.78"/>
+                      </g>
+                      <use href="#soPbGrandCamellia" transform="translate(68, 72) scale(0.92)"/>
+                      <use href="#soPbGrandCamellia" transform="translate(106, 62) scale(0.56) rotate(28)"/>
+                      <use href="#soPbGrandCamellia" transform="translate(882, 276) rotate(180) scale(0.96)"/>
+                      <use href="#soPbGrandCamellia" transform="translate(842, 286) rotate(150) scale(0.58)"/>
+                      <use href="#soPbGrandCamellia" transform="translate(882, 74) rotate(72) scale(0.64)"/>
+                    </g>
+                  </svg>
+                </div>
+                <!-- S9: Collector's Dark Velvet & Double-Gilded Gothic-Baroque Domed Proscenium Frame -->
+                <div class="so-pb-sheet so-pb-s9-sh" data-z="32" data-par="0.48">
+                  <svg class="so-pb-svg so-custom-svg" viewBox="0 0 950 326" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="soPbS9Velvet" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#170f34"/><stop offset="50%" stop-color="#110a26"/><stop offset="100%" stop-color="#1b0e2e"/></linearGradient>
+                      <linearGradient id="soPbS9Gilt" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#b8f4ff"/><stop offset="30%" stop-color="#ffefd0"/><stop offset="68%" stop-color="#ffb8d9"/><stop offset="100%" stop-color="#ffeac4"/></linearGradient>
+                      <mask id="soPbS9FrameMask">
+                        <path d="M 18,324 Q 0,324 0,306 L 0,66 Q 0,48 18,48 L 246,48 Q 292,48 326,32 Q 396,12 475,4 Q 554,12 624,32 Q 658,48 704,48 L 932,48 Q 950,48 950,66 L 950,306 Q 950,324 932,324 Z" fill="white"/>
+                        <path d="M 32,74 Q 32,58 48,58 L 284,58 Q 348,52 398,42 Q 436,52 475,52 Q 514,52 552,42 Q 602,52 666,58 L 902,58 Q 918,58 918,74 L 918,292 Q 918,308 902,308 L 48,308 Q 32,308 32,292 Z" fill="black"/>
+                      </mask>
+                    </defs>
+                    <rect width="950" height="326" fill="url(#soPbS9Velvet)" mask="url(#soPbS9FrameMask)"/>
+                    <path d="M 18,324 Q 0,324 0,306 L 0,66 Q 0,48 18,48 L 246,48 Q 292,48 326,32 Q 396,12 475,4 Q 554,12 624,32 Q 658,48 704,48 L 932,48 Q 950,48 950,66 L 950,306 Q 950,324 932,324 Z" fill="none" stroke="url(#soPbS9Gilt)" stroke-width="1.6" opacity="0.96"/>
+                    <path d="M 32,74 Q 32,58 48,58 L 284,58 Q 348,52 398,42 Q 436,52 475,52 Q 514,52 552,42 Q 602,52 666,58 L 902,58 Q 918,58 918,74 L 918,292 Q 918,308 902,308 L 48,308 Q 32,308 32,292 Z" fill="none" stroke="url(#soPbS9Gilt)" stroke-width="1.5" opacity="0.98"/>
+                    <path d="M 37,77 Q 37,63 51,63 L 286,63 Q 349,57 398,48 Q 436,57 475,57 Q 514,57 552,48 Q 601,57 664,63 L 899,63 Q 913,63 913,77 L 913,289 Q 913,303 899,303 L 51,303 Q 37,303 37,289 Z" fill="none" stroke="rgba(255,244,224,0.34)" stroke-width="0.65" stroke-dasharray="2 3.5"/>
+                    <g fill="none" stroke="url(#soPbS9Gilt)" stroke-width="0.95">
+                      <path d="M 358,42 C 384,26 414,22 442,32 C 424,38 404,42 386,38"/>
+                      <path d="M 592,42 C 566,26 536,22 508,32 C 526,38 546,42 564,38"/>
+                    </g>
+                    <polygon points="475,8 479,26 497,30 479,34 475,52 471,34 453,30 471,26" fill="#fffaf6"/>
+                    <polygon points="475,19 477.4,27.6 486,30 477.4,32.4 475,41 472.6,32.4 464,30 472.6,27.6" fill="#ffaad4"/>
+                    <text x="424" y="34" font-family="Georgia, serif" font-size="10.4" letter-spacing="1.6" fill="#d4f6ff" text-anchor="middle">III</text>
+                    <text x="526" y="34" font-family="Georgia, serif" font-size="10.4" letter-spacing="1.6" fill="#ffefd0" text-anchor="middle">VII</text>
+                    <g fill="#ffefd0" opacity="0.90">
+                      <polygon points="16,104 20,109 16,114 12,109"/><polygon points="16,184 20.5,189.5 16,195 11.5,189.5" fill="#b4f0ff"/><polygon points="16,260 20,265 16,270 12,265" fill="#ffb8d9"/>
+                      <line x1="16" y1="119" x2="16" y2="179" stroke="rgba(180,240,255,0.52)" stroke-width="0.75"/><line x1="16" y1="200" x2="16" y2="255" stroke="rgba(255,184,217,0.52)" stroke-width="0.75"/>
+                      <polygon points="934,96 937.5,100.5 934,105 930.5,100.5"/><polygon points="934,182 938.5,187.5 934,193 929.5,187.5" fill="#ffb8d9"/><polygon points="934,262 937.5,266.5 934,271 930.5,266.5" fill="#b4f0ff"/>
+                      <line x1="934" y1="110" x2="934" y2="177" stroke="rgba(255,232,196,0.52)" stroke-width="0.75"/><line x1="934" y1="198" x2="934" y2="257" stroke="rgba(180,240,255,0.52)" stroke-width="0.75"/>
+                    </g>
+                  </svg>
+                </div>
+                <!-- S10: Pop-Out Floating Luminous Petals & Micro-Glints -->
+                <div class="so-pb-sheet" data-z="44" data-par="0.76">
+                  <canvas class="so-pb-motes"></canvas>
+                </div>
+                <span class="so-comp-engraving">✦ 霜月圣堂与枫丹歌剧院 · 九幕典藏纸雕 ✦</span>
+              `;
+              host.appendChild(front);
+            }
+            if (!host.__soDioramaLoopStarted) {
+              host.__soDioramaLoopStarted = true;
+              const backEl = host.querySelector('.so-diorama-back');
+              const frontEl = host.querySelector('.so-diorama-front');
+              const dcCanvas = backEl && backEl.querySelector('.so-pb-deep-clock');
+              const rgCanvas = backEl && backEl.querySelector('.so-pb-rose-gear');
+              const pmCanvas = frontEl && frontEl.querySelector('.so-pb-motes');
+              const dcCtx = dcCanvas && dcCanvas.getContext('2d');
+              const rgCtx = rgCanvas && rgCanvas.getContext('2d');
+              const pmCtx = pmCanvas && pmCanvas.getContext('2d');
+              const motes = Array.from({ length: 16 }, (_, i) => ({
+                x: 40 + Math.random() * 920, y: 20 + Math.random() * 300,
+                vx: (Math.random() - 0.5) * 0.16, vy: -0.10 - Math.random() * 0.18,
+                size: 1.5 + Math.random() * 2.5, phase: Math.random() * Math.PI * 2, isPetal: i % 3 === 0,
+              }));
+              const dpr = Math.min(window.devicePixelRatio || 1, 2);
+              if (dcCanvas && dcCtx) { dcCanvas.width = Math.floor(224 * dpr); dcCanvas.height = Math.floor(248 * dpr); dcCtx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+              if (rgCanvas && rgCtx) { rgCanvas.width = Math.floor(184 * dpr); rgCanvas.height = Math.floor(184 * dpr); rgCtx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+              if (pmCanvas && pmCtx) { pmCanvas.width = Math.floor(1006 * dpr); pmCanvas.height = Math.floor(362 * dpr); pmCtx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+
+              const drawCarvedGear = (ctx, cx, cy, rOuter, rInner, teeth, petals, angle, fillCol, strokeCol) => {
+                ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
+                ctx.beginPath();
+                const step = (Math.PI * 2) / teeth;
+                for (let i = 0; i < teeth; i++) {
+                  const a0 = i * step, a1 = a0 + step * 0.30, a2 = a0 + step * 0.45, a3 = a0 + step * 0.72;
+                  if (i === 0) ctx.moveTo(Math.cos(a0) * rOuter, Math.sin(a0) * rOuter); else ctx.lineTo(Math.cos(a0) * rOuter, Math.sin(a0) * rOuter);
+                  ctx.lineTo(Math.cos(a1) * rOuter, Math.sin(a1) * rOuter);
+                  ctx.lineTo(Math.cos(a2) * (rOuter + 3.4), Math.sin(a2) * (rOuter + 3.4));
+                  ctx.lineTo(Math.cos(a3) * (rOuter + 3.4), Math.sin(a3) * (rOuter + 3.4));
+                }
+                ctx.closePath(); ctx.arc(0, 0, rOuter - 7.5, 0, Math.PI * 2, true);
+                ctx.fillStyle = fillCol; ctx.fill('evenodd');
+                ctx.strokeStyle = strokeCol; ctx.lineWidth = 0.95; ctx.stroke();
+                for (let i = 0; i < petals; i++) {
+                  ctx.save(); ctx.rotate((i / petals) * Math.PI * 2);
+                  ctx.beginPath(); ctx.moveTo(rInner, -1.9); ctx.quadraticCurveTo((rInner + rOuter) * 0.5, -rOuter * 0.16, rOuter - 7, -1.5);
+                  ctx.lineTo(rOuter - 7, 1.5); ctx.quadraticCurveTo((rInner + rOuter) * 0.5, rOuter * 0.16, rInner, 1.9); ctx.closePath();
+                  ctx.fillStyle = fillCol; ctx.fill(); ctx.strokeStyle = strokeCol; ctx.lineWidth = 0.72; ctx.stroke();
+                  ctx.beginPath(); ctx.arc(rOuter - 3.8, 0, 1.35, 0, Math.PI * 2); ctx.fillStyle = '#fff4dc'; ctx.fill();
+                  ctx.restore();
+                }
+                ctx.beginPath(); ctx.arc(0, 0, rInner, 0, Math.PI * 2); ctx.arc(0, 0, Math.max(2, rInner - 4.4), 0, Math.PI * 2, true);
+                ctx.fillStyle = fillCol; ctx.fill('evenodd'); ctx.strokeStyle = strokeCol; ctx.lineWidth = 0.85; ctx.stroke();
+                ctx.restore();
+              };
+              const drawDeepClockChamber = (ctx, angle, t) => {
+                ctx.clearRect(0, 0, 224, 248);
+                const swing = Math.sin(t * 1.45) * 0.24;
+                ctx.save(); ctx.translate(112, 110); ctx.rotate(swing);
+                ctx.strokeStyle = 'rgba(255, 228, 178, 0.78)'; ctx.lineWidth = 1.4;
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 114); ctx.stroke();
+                ctx.beginPath(); ctx.arc(0, 114, 14, 0, Math.PI * 2);
+                ctx.fillStyle = '#3a276e'; ctx.fill(); ctx.strokeStyle = '#ffefd0'; ctx.lineWidth = 1.1; ctx.stroke();
+                ctx.fillStyle = '#ffefd0';
+                ctx.beginPath(); ctx.moveTo(0, 104); ctx.lineTo(2.5, 111.5); ctx.lineTo(10, 114); ctx.lineTo(2.5, 116.5); ctx.lineTo(0, 124); ctx.lineTo(-2.5, 116.5); ctx.lineTo(-10, 114); ctx.lineTo(-2.5, 111.5); ctx.closePath(); ctx.fill();
+                ctx.restore();
+                drawCarvedGear(ctx, 84, 134, 42, 10, 28, 5, -angle * 1.35, 'rgba(62, 44, 112, 0.88)', 'rgba(232, 206, 255, 0.68)');
+                drawCarvedGear(ctx, 146, 86, 32, 8, 22, 5, angle * 1.85, 'rgba(66, 42, 106, 0.86)', 'rgba(255, 214, 232, 0.68)');
+              };
+              const drawPrimaryRoseClock = (ctx, angle, t) => {
+                ctx.clearRect(0, 0, 184, 184);
+                drawCarvedGear(ctx, 92, 92, 68, 15, 42, 8, angle, '#2d1e5a', 'rgba(255, 236, 198, 0.94)');
+                ctx.save(); ctx.translate(92, 92); ctx.rotate(-angle * 0.7);
+                ctx.strokeStyle = 'rgba(180, 240, 255, 0.66)'; ctx.lineWidth = 0.75; ctx.setLineDash([2.5, 3.5]);
+                ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+                ctx.save(); ctx.translate(92, 92);
+                ctx.beginPath(); ctx.arc(0, 20, 13, Math.PI, 0, false); ctx.closePath();
+                ctx.fillStyle = 'rgba(22, 16, 56, 0.90)'; ctx.fill(); ctx.strokeStyle = 'rgba(255, 232, 196, 0.82)'; ctx.lineWidth = 0.8; ctx.stroke();
+                ctx.clip();
+                const mx = Math.sin(t * 0.35) * 5.5;
+                ctx.fillStyle = '#fff0c8'; ctx.beginPath(); ctx.arc(mx, 15, 4.2, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = 'rgba(22, 16, 56, 0.92)'; ctx.beginPath(); ctx.arc(mx + 2, 14.3, 3.4, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+                ctx.save(); ctx.translate(92, 92);
+                const now = new Date(), sec = now.getSeconds() + now.getMilliseconds() / 1000, min = now.getMinutes() + sec / 60, hr = (now.getHours() % 12) + min / 60;
+                const hand = (a, len, w, col) => { ctx.save(); ctx.rotate(a - Math.PI / 2); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(len * 0.68, 0); ctx.stroke(); ctx.beginPath(); ctx.arc(len * 0.76, 0, len * 0.09, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(len * 0.86, 0); ctx.lineTo(len, 0); ctx.stroke(); ctx.restore(); };
+                hand((hr / 12) * Math.PI * 2, 34, 1.8, '#ffefd0');
+                hand((min / 60) * Math.PI * 2, 48, 1.3, '#ffffff');
+                ctx.save(); ctx.rotate((sec / 60) * Math.PI * 2 - Math.PI / 2); ctx.strokeStyle = '#ffb4da'; ctx.lineWidth = 0.85; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(52, 0); ctx.stroke(); ctx.restore();
+                ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(0,-8); ctx.lineTo(1.7,-1.7); ctx.lineTo(8,0); ctx.lineTo(1.7,1.7); ctx.lineTo(0,8); ctx.lineTo(-1.7,1.7); ctx.lineTo(-8,0); ctx.lineTo(-1.7,-1.7); ctx.closePath(); ctx.fill();
+                ctx.restore();
+              };
+              const drawPopoutMotes = (ctx, t) => {
+                ctx.clearRect(0, 0, 1006, 362);
+                for (const m of motes) {
+                  m.x += m.vx; m.y += m.vy;
+                  if (m.y < 10) { m.y = 350; m.x = 40 + Math.random() * 920; }
+                  const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.9 + m.phase));
+                  ctx.save(); ctx.translate(m.x, m.y); ctx.globalAlpha = tw * 0.82;
+                  if (m.isPetal) {
+                    ctx.rotate(t * 0.4 + m.phase);
+                    const g = ctx.createRadialGradient(0, 0, 0.4, 0, 0, m.size * 2.5);
+                    g.addColorStop(0, 'rgba(255, 226, 242, 0.92)'); g.addColorStop(1, 'rgba(255, 174, 216, 0)');
+                    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, m.size * 2.1, m.size * 0.9, 0.4, 0, Math.PI * 2); ctx.fill();
+                  } else {
+                    const s = m.size * 1.8; ctx.fillStyle = m.phase > 3.1 ? '#fff8ea' : '#c4f6ff';
+                    ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(s*0.18,-s*0.18); ctx.lineTo(s,0); ctx.lineTo(s*0.18,s*0.18); ctx.lineTo(0,s); ctx.lineTo(-s*0.18,s*0.18); ctx.lineTo(-s,0); ctx.lineTo(-s*0.18,-s*0.18); ctx.closePath(); ctx.fill();
+                  }
+                  ctx.restore();
+                }
+              };
+
+              const dState = { mx: 0, my: 0, tx: 0, ty: 0, angle: 0, lastT: performance.now() * 0.001 };
+              const onPtrMove = (e) => {
+                dState.tx = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+                dState.ty = (e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1;
+              };
+              window.addEventListener('pointermove', onPtrMove, { passive: true });
+              const sheets = [...host.querySelectorAll('.so-pb-sheet')];
+              const stepDiorama = (nowMs) => {
+                if (!host.isConnected) {
+                  window.removeEventListener('pointermove', onPtrMove);
+                  return;
+                }
+                const t = nowMs * 0.001;
+                const dt = Math.min(0.05, Math.max(0.001, t - dState.lastT));
+                dState.lastT = t;
+                if (!document.hidden && !document.documentElement.classList.contains('so-yielded')) {
+                  dState.mx += (dState.tx - dState.mx) * 0.085;
+                  dState.my += (dState.ty - dState.my) * 0.085;
+                  const speed = card.classList.contains('so-typing') ? 0.48 : 0.16;
+                  dState.angle += dt * speed;
+                  const use3d = cfg.enable3dDepth !== false;
+                  const rot = use3d ? `rotateX(${(-dState.my * 4.5).toFixed(2)}deg) rotateY(${(dState.mx * 5.8).toFixed(2)}deg)` : 'none';
+                  if (backEl) backEl.style.transform = rot;
+                  if (frontEl) frontEl.style.transform = rot;
+                  for (const s of sheets) {
+                    const z = parseFloat(s.dataset.z || '0');
+                    const mul = use3d ? parseFloat(s.dataset.par || '0') : 0;
+                    s.style.transform = `translate3d(${(dState.mx * 18 * mul).toFixed(2)}px, ${(dState.my * 11 * mul).toFixed(2)}px, ${z}px)`;
+                  }
+                  if (dcCtx) drawDeepClockChamber(dcCtx, dState.angle, t);
+                  if (rgCtx) drawPrimaryRoseClock(rgCtx, dState.angle, t);
+                  if (pmCtx) drawPopoutMotes(pmCtx, t);
+                }
+                requestAnimationFrame(stepDiorama);
+              };
+              requestAnimationFrame(stepDiorama);
+            }
           }
           if (!card.querySelector('.so-prism-border')) {
             const pb = document.createElement('span');
@@ -3234,84 +3943,513 @@ ${bundle.userCss || ''}
       void ipc.invoke('shaoou:save-config', cfg).catch(() => undefined);
     }
 
+    function stopStudio3d() {
+      if (studio3dRaf) {
+        cancelAnimationFrame(studio3dRaf);
+        studio3dRaf = null;
+      }
+    }
+
+    function closeStudioSmooth(afterClose) {
+      if (!studioOpen || studioClosing) {
+        if (typeof afterClose === 'function') afterClose();
+        return;
+      }
+      studioClosing = true;
+      stopStudio3d();
+      if (window.__shaoOuPlayFx) window.__shaoOuPlayFx('chime');
+      const deck = studioShadow && studioShadow.getElementById('soDeck3d');
+      const fab = studioShadow && studioShadow.getElementById('soFab');
+      if (deck) {
+        deck.classList.remove('open');
+        deck.classList.add('closing');
+      }
+      if (fab) {
+        fab.classList.remove('open');
+        fab.classList.add('catching');
+      }
+      if (studioCloseTimer) clearTimeout(studioCloseTimer);
+      studioCloseTimer = setTimeout(() => {
+        studioCloseTimer = null;
+        studioOpen = false;
+        studioClosing = false;
+        renderStudio();
+        if (typeof afterClose === 'function') afterClose();
+      }, 260);
+    }
+
+    function openStudioSmooth() {
+      if (studioCloseTimer) { clearTimeout(studioCloseTimer); studioCloseTimer = null; }
+      studioClosing = false;
+      studioOpen = true;
+      if (window.__shaoOuPlayFx) window.__shaoOuPlayFx('chime');
+      renderStudio();
+    }
+
     function renderStudio() {
       if (!studioShadow) return;
+      stopStudio3d();
       const dark = detectDark();
       const t = getTokens(dark);
+      const depthOn = cfg.enable3dDepth !== false;
+      const TAB_DEFS = [
+        {
+          id: 'look',
+          label: '外观画质',
+          poetic: 'I · Atelier & Aura · 霜月画质',
+          dx: 10,
+          angle: -26,
+          rev: 34,
+          icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2.2-.9 2.2-2.1 0-1.1.9-2 2-2h2.3A3.7 3.7 0 0 0 21 10.3C21 6.2 16.9 3 12 3z"/><circle cx="7.8" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15" cy="8.2" r="1"/></svg>',
+        },
+        {
+          id: 'gallery',
+          label: '画卷壁纸',
+          poetic: 'II · Silk Gallery · 霜羽画卷',
+          dx: 1,
+          angle: -8,
+          rev: 12,
+          icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M4.5 16.2l4.4-4.2 3.4 3.2 2.8-2.6 4.4 3.8"/><circle cx="15.4" cy="9.1" r="1.4"/></svg>',
+        },
+        {
+          id: 'prism',
+          label: '奇械星讯',
+          poetic: 'III · Horology & Chimes · 枫丹奇械',
+          dx: 1,
+          angle: 12,
+          rev: -18,
+          icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9"/></svg>',
+        },
+        {
+          id: 'pets',
+          label: '桌宠茶会',
+          poetic: 'IV · Seraph Tea Party · 双席桌宠',
+          dx: 10,
+          angle: 30,
+          rev: -42,
+          icon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4c2.8 2.4 5 5.2 5 8.2a5 5 0 1 1-10 0C7 9.2 9.2 6.4 12 4z"/><path d="M12 9v8M9.5 13.5L12 11l2.5 2.5"/></svg>',
+        },
+      ];
+      if (!TAB_DEFS.some((x) => x.id === studioTab)) studioTab = 'look';
+      const curTabIdx = Math.max(0, TAB_DEFS.findIndex((x) => x.id === studioTab));
+      const curTabObj = TAB_DEFS[curTabIdx] || TAB_DEFS[0];
+
+      const starTgl = (id, checked, text, extraCls = 'full') => `
+        <label class="so-tgl ${extraCls}${checked ? ' on' : ''}">
+          <input type="checkbox" id="${id}" ${checked ? 'checked' : ''}/>
+          <span class="so-tgl-mark" aria-hidden="true">
+            <svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor"><path d="M6 0.8 L7.3 4.7 L11.2 6 L7.3 7.3 L6 11.2 L4.7 7.3 L0.8 6 L4.7 4.7 Z"/></svg>
+          </span>
+          <span class="so-tgl-txt">${text}</span>
+          <span class="so-tgl-cap" aria-hidden="true">
+            <span class="so-tgl-knob">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.5"/><path d="M8 2.2v2M8 11.8v2M2.2 8h2M11.8 8h2"/></svg>
+            </span>
+          </span>
+        </label>
+      `;
+
+      const brassHair = dark ? 'rgba(236, 210, 158, 0.50)' : 'rgba(164, 130, 74, 0.44)';
+      const brassMuted = dark ? '#EED7A8' : '#8C672E';
+      const deckBg = dark
+        ? 'radial-gradient(120% 85% at 12% 8%, rgba(124, 198, 248, 0.14), transparent 55%), radial-gradient(110% 85% at 92% 94%, rgba(236, 142, 184, 0.14), transparent 58%), linear-gradient(154deg, rgba(16, 24, 54, 0.90) 0%, rgba(12, 16, 36, 0.94) 52%, rgba(29, 19, 46, 0.92) 100%)'
+        : 'radial-gradient(120% 85% at 12% 8%, rgba(154, 206, 244, 0.18), transparent 55%), radial-gradient(110% 85% at 92% 94%, rgba(240, 182, 206, 0.18), transparent 58%), linear-gradient(154deg, rgba(254, 250, 244, 0.95) 0%, rgba(247, 241, 234, 0.96) 52%, rgba(244, 240, 250, 0.95) 100%)';
+
       studioShadow.innerHTML = `
         <style>
           * { box-sizing: border-box; font-family: 'Segoe UI Variable Display', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', sans-serif; }
+          .so-serif { font-family: 'Cormorant Garamond', 'Georgia', 'STSong', 'Songti SC', 'Noto Serif SC', 'Times New Roman', serif; }
+          @keyframes soSpinGlacial { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+          /* 1. 双席怀表星核收放底座 (Satin-Brass Pocket-Watch Core Orb) */
           .so-fab-bar {
-            position: fixed; right: 16px; bottom: 14px; pointer-events: auto;
-            display: ${cfg.showStudioButton ? 'inline-flex' : 'none'}; align-items: center; gap: 7px;
+            position: fixed; right: 18px; bottom: 15px; pointer-events: auto;
+            display: ${cfg.showStudioButton ? 'inline-flex' : 'none'}; align-items: center; gap: 9px;
           }
           .so-clock-chip {
-            display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px;
-            border-radius: 999px; border: 1px solid ${t.goldDim};
-            background: ${dark ? 'rgba(12, 17, 34, 0.80)' : 'rgba(252, 249, 244, 0.88)'};
-            color: ${t.mutedFg}; font-size: 11px; letter-spacing: 0.05em; cursor: pointer;
-            backdrop-filter: blur(12px); box-shadow: 0 4px 14px rgba(0,0,0,${dark ? '0.36' : '0.09'});
-            transition: border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+            display: inline-flex; align-items: center; gap: 5px; height: 29px;
+            max-width: 0; padding: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+            border-radius: 999px; border: 1px solid transparent;
+            background: ${dark ? 'rgba(12, 15, 26, 0.86)' : 'rgba(252, 249, 244, 0.94)'};
+            color: ${dark ? '#CBB692' : '#6A5432'}; font-size: 11px; letter-spacing: 0.04em; cursor: pointer;
+            backdrop-filter: blur(14px); box-shadow: 0 4px 16px rgba(0,0,0,${dark ? '0.42' : '0.10'});
+            pointer-events: none;
+            transition: max-width 280ms cubic-bezier(0.22, 1.24, 0.36, 1), opacity 220ms ease, padding 260ms ease, border-color 180ms ease, color 180ms ease;
           }
-          .so-clock-chip:hover { border-color: ${t.gold}; color: ${t.gold}; }
-          .so-clock-chip.busy { border-color: ${t.rose}; color: ${t.goldBright}; box-shadow: 0 0 14px ${t.roseDim}, 0 4px 14px rgba(0,0,0,0.4); }
-          .so-clock-gear { display: inline-block; font-size: 13px; line-height: 1; color: ${t.gold}; animation: soChipSpin 10s linear infinite; }
-          .so-clock-chip.busy .so-clock-gear { animation-duration: 1.6s; color: ${t.rose}; }
-          @keyframes soChipSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+          .so-fab-bar:hover .so-clock-chip,
+          .so-clock-chip.busy,
+          .so-clock-chip.open {
+            max-width: 210px; padding: 0 11px; opacity: 1; pointer-events: auto;
+            border-color: ${brassHair};
+          }
+          .so-clock-chip:hover { border-color: ${brassMuted}; color: ${dark ? '#F5E7CC' : '#583E18'}; }
+          .so-clock-chip.busy { border-color: rgba(214, 152, 174, 0.65); color: ${dark ? '#F2DCE6' : '#8E3856'}; }
+          .so-clock-gear { display: inline-block; font-size: 12px; line-height: 1; color: ${brassMuted}; animation: soSpinGlacial 12s linear infinite; }
+          .so-clock-chip.busy .so-clock-gear { animation-duration: 1.8s; color: ${t.rose}; }
+
           .so-fab {
-            display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px;
-            border: 1px solid ${t.gold}; background: ${dark ? 'rgba(12, 17, 34, 0.86)' : 'rgba(252, 249, 244, 0.92)'};
-            color: ${t.gold}; font-size: 11.5px; font-weight: 600; letter-spacing: 0.12em; cursor: pointer;
-            backdrop-filter: blur(12px); box-shadow: 0 6px 20px rgba(0,0,0,${dark ? '0.45' : '0.12'}), inset 0 1px 0 ${t.innerHi};
-            transition: transform 150ms ease, box-shadow 180ms ease;
+            position: relative; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+            border: 1.15px solid ${dark ? 'rgba(222, 198, 150, 0.62)' : 'rgba(164, 132, 78, 0.64)'};
+            background: ${dark
+              ? 'linear-gradient(148deg, rgba(28, 34, 54, 0.94), rgba(11, 14, 24, 0.98))'
+              : 'linear-gradient(148deg, rgba(254, 251, 246, 0.98), rgba(232, 224, 210, 0.96))'};
+            box-shadow:
+              0 0 16px ${dark ? 'rgba(214, 190, 144, 0.18)' : 'rgba(164, 132, 78, 0.16)'},
+              0 10px 24px rgba(0, 0, 0, ${dark ? '0.68' : '0.16'}),
+              inset 0 1px 1px rgba(255, 250, 236, ${dark ? '0.22' : '0.78'});
+            transition: transform 240ms cubic-bezier(0.22, 1.32, 0.36, 1), border-color 200ms ease, box-shadow 220ms ease;
           }
-          .so-fab:hover { transform: translateY(-1px); box-shadow: 0 0 16px ${t.roseDim}, 0 6px 20px rgba(0,0,0,0.4); }
+          .so-fab::before {
+            content: ''; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
+            border: 0.9px dashed ${dark ? 'rgba(214, 190, 144, 0.44)' : 'rgba(156, 126, 76, 0.42)'};
+            animation: soSpinGlacial 20s linear infinite;
+          }
+          .so-fab:hover {
+            transform: translateY(-2px) scale(1.07);
+            border-color: ${dark ? '#EFE0BE' : '#8A6732'};
+            box-shadow: 0 0 20px rgba(214, 190, 144, 0.30), 0 12px 26px rgba(0, 0, 0, ${dark ? '0.72' : '0.18'});
+          }
+          .so-fab.open { border-color: ${dark ? '#EFE0BE' : '#8A6732'}; }
+          .so-fab.open .so-orb-svg { transform: rotate(30deg) scale(1.06); }
+          .so-fab.busy::before { animation-duration: 2.8s; border-color: ${t.rose}; }
+          .so-fab.catching { animation: soOrbCatch 260ms ease-out; }
+          .so-orb-svg { position: relative; z-index: 2; width: 25px; height: 25px; transition: transform 300ms cubic-bezier(0.22, 1.32, 0.36, 1); }
+          @keyframes soOrbCatch {
+            0%   { transform: scale(1); }
+            45%  { transform: scale(1.18); box-shadow: 0 0 26px rgba(239, 224, 190, 0.56); }
+            100% { transform: scale(1); }
+          }
+
+          /* 2. 5 层真 3D 纵深舞台 (Zero-Plastic Haute Horlogerie × Mineral Crystal) */
+          .so-stage-vp {
+            position: fixed; right: 16px; bottom: 68px; width: 454px; max-width: calc(100vw - 24px);
+            display: ${(studioOpen || studioClosing) ? 'block' : 'none'};
+            perspective: 1180px; perspective-origin: 54% 50%;
+            pointer-events: none;
+          }
+          .so-deck-3d {
+            position: relative; width: 100%;
+            transform-style: preserve-3d;
+            transform: rotateX(var(--rx, ${depthOn ? '3.2deg' : '0deg'})) rotateY(var(--ry, ${depthOn ? '-6.5deg' : '0deg'}));
+            transform-origin: calc(100% - 22px) calc(100% + 36px);
+            pointer-events: none;
+          }
+          .so-deck-3d.open { animation: soDeckUnfurl 380ms cubic-bezier(0.22, 1.22, 0.36, 1) both; }
+          .so-deck-3d.closing { animation: soDeckCollapse 250ms cubic-bezier(0.55, 0.04, 0.78, 0.25) forwards; }
+          @keyframes soDeckUnfurl {
+            0%   { opacity: 0; transform: translate3d(90px, 120px, -160px) scale(0.18) rotateX(18deg) rotateY(-20deg); }
+            100% { opacity: 1; transform: rotateX(var(--rx, ${depthOn ? '3.2deg' : '0deg'})) rotateY(var(--ry, ${depthOn ? '-6.5deg' : '0deg'})); }
+          }
+          @keyframes soDeckCollapse {
+            0%   { opacity: 1; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+            100% { opacity: 0; transform: translate3d(100px, 130px, -180px) scale(0.15) rotateX(20deg) rotateY(-22deg); }
+          }
+
+          /* PLANE 1 (Z = -62px): Deep Stained-Glass Jewel Aurora & Grand Celestial Astrolabe */
+          .so-p-deep {
+            position: absolute; inset: -48px; pointer-events: none;
+            transform: translateZ(${depthOn ? '-62px' : '0px'});
+          }
+          .so-deep-mist {
+            position: absolute; inset: 22px; border-radius: 44px;
+            background:
+              radial-gradient(circle at 22% 28%, rgba(132, 214, 255, ${dark ? '0.26' : '0.16'}), transparent 52%),
+              radial-gradient(circle at 78% 24%, rgba(242, 152, 192, ${dark ? '0.24' : '0.14'}), transparent 50%),
+              radial-gradient(circle at 70% 80%, rgba(236, 202, 138, ${dark ? '0.20' : '0.13'}), transparent 52%);
+            filter: blur(28px);
+          }
+          .so-deep-reticle {
+            position: absolute; right: -34px; top: -28px; width: 280px; height: 280px;
+            opacity: ${dark ? '0.46' : '0.32'}; animation: soSpinGlacial 76s linear infinite;
+          }
+
+          /* PLANE 2 (Z = -28px): Opulent Sweeping Columbina Six-Winged Seraph Plumes & Pearl-Lace Veil */
+          .so-p-wings {
+            position: absolute; inset: -46px -54px -40px -32px; pointer-events: none;
+            transform: translateZ(${depthOn ? '-28px' : '0px'});
+          }
+          .so-wings-svg {
+            width: 100%; height: 100%; overflow: visible;
+            filter: drop-shadow(0 18px 28px rgba(4, 6, 20, ${dark ? '0.60' : '0.14'}));
+          }
+
+          /* PLANE 3 (Z = 0px): Royal Sapphire-Plum Guilloche Enamel & Carved Baroque Gold Arch Chamber */
           .so-panel {
-            position: fixed; right: 16px; bottom: 54px; width: 326px; max-height: calc(100vh - 90px);
-            overflow-y: auto; pointer-events: auto; display: ${studioOpen ? 'block' : 'none'};
-            padding: 14px; border-radius: 16px; border: 1.5px solid ${t.gold};
-            background: ${t.popoverBg}; color: ${t.fg};
-            backdrop-filter: blur(22px) saturate(148%); box-shadow: ${t.shadow}, inset 0 1px 0 ${t.innerHi};
-            animation: soSpringPop 300ms cubic-bezier(0.22, 1.32, 0.36, 1);
+            position: relative; z-index: 2; margin-left: 88px;
+            padding: 16px 16px 12px 26px;
+            max-height: calc(100vh - 102px); display: flex; flex-direction: column;
+            border-radius: 20px 26px 20px 18px;
+            border: 1.15px solid ${brassHair};
+            background: ${deckBg}; color: ${t.fg}; pointer-events: auto;
+            backdrop-filter: blur(26px) saturate(145%);
+            transform: translateZ(0px); transform-style: preserve-3d;
+            box-shadow:
+              0 28px 66px rgba(3, 5, 16, ${dark ? '0.78' : '0.16'}),
+              0 0 34px rgba(138, 206, 250, ${dark ? '0.13' : '0.10'}),
+              0 0 22px rgba(238, 148, 188, ${dark ? '0.11' : '0.09'}),
+              inset 0 0 0 3px rgba(236, 210, 158, 0.06),
+              inset 0 1px 0 rgba(255, 246, 224, ${dark ? '0.28' : '0.80'}),
+              inset 0 -1px 0 rgba(238, 158, 194, 0.18);
+            overflow: hidden;
           }
-          @keyframes soSpringPop {
-            0%   { opacity: 0; transform: translateY(10px) scale(0.96); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
+          .so-grain {
+            position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: ${dark ? '0.048' : '0.032'};
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+            mix-blend-mode: overlay;
           }
-          .so-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${t.goldDim}; }
-          .so-title { font-size: 13.5px; font-weight: 700; color: ${t.gold}; letter-spacing: 0.06em; }
-          .so-sub { font-size: 10.5px; opacity: 0.72; margin-top: 2px; }
-          .so-x { width: 24px; height: 24px; border-radius: 99px; border: 1px solid ${t.rim}; background: transparent; color: inherit; cursor: pointer; font-size: 14px; }
-          .so-x:hover { background: ${t.roseDim}; }
-          .so-tabs { display: flex; gap: 5px; margin-bottom: 10px; }
-          .so-tab {
-            flex: 1; padding: 6px 4px; border-radius: 9px; font-size: 11px; font-weight: 600; cursor: pointer;
-            border: 1px solid ${t.goldDim}; background: transparent; color: ${t.mutedFg};
+          .so-guilloche {
+            position: absolute; right: -64px; bottom: -64px; width: 250px; height: 250px;
+            pointer-events: none; z-index: 0; opacity: ${dark ? '0.16' : '0.14'};
           }
-          .so-tab.active { background: linear-gradient(135deg, ${t.roseDim}, ${t.goldSoft}); border-color: ${t.gold}; color: ${t.goldBright}; }
+          .so-baroque-frame {
+            position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px);
+            pointer-events: none; z-index: 0;
+          }
+          .so-sheen {
+            position: absolute; inset: 0; pointer-events: none; z-index: 0;
+            background:
+              linear-gradient(120deg, transparent 20%, rgba(255, 248, 232, ${dark ? '0.06' : '0.16'}) 40%, rgba(154, 214, 250, 0.045) 48%, transparent 64%),
+              radial-gradient(310px circle at var(--gx, 72%) var(--gy, 22%), rgba(255, 242, 212, ${dark ? '0.12' : '0.20'}) 0%, rgba(242, 162, 198, 0.045) 42%, transparent 72%);
+          }
+          .so-rail-shadow {
+            position: absolute; left: -16px; top: 34px; bottom: 34px; width: 42px;
+            pointer-events: none; z-index: 0;
+            background: radial-gradient(ellipse at 28% 50%, rgba(2, 3, 12, ${dark ? '0.72' : '0.14'}), transparent 72%);
+            transform: translate3d(var(--sx, 8px), var(--sy, 4px), 0);
+            filter: blur(9px);
+          }
+
+          /* PLANE 4 (Z = +34px): Ornate Dual-Layer Fontaine III · VII Baroque Astrolabe Dial */
+          .so-dial-rail {
+            position: absolute; left: -12px; top: 28px; bottom: 28px; width: 92px;
+            transform: translateZ(${depthOn ? '34px' : '0px'}); transform-style: preserve-3d;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+            pointer-events: none; z-index: 4;
+          }
+          .so-gear-svg {
+            position: absolute; left: -94px; top: 50%; width: 228px; height: 228px;
+            margin-top: -114px; pointer-events: none;
+            transform: rotate(${curTabObj.angle}deg);
+            transition: transform 560ms cubic-bezier(0.22, 1.24, 0.36, 1);
+            filter: drop-shadow(10px 16px 20px rgba(2, 4, 14, ${dark ? '0.78' : '0.18'}));
+          }
+          .so-gear-inner-svg {
+            position: absolute; left: -62px; top: 50%; width: 164px; height: 164px;
+            margin-top: -82px; pointer-events: none;
+            transform: rotate(${curTabObj.rev}deg);
+            transition: transform 620ms cubic-bezier(0.22, 1.24, 0.36, 1);
+            opacity: ${dark ? '0.86' : '0.68'};
+          }
+          .so-arc-btn {
+            position: relative; z-index: 3; width: 40px; height: 40px; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; pointer-events: auto; padding: 0;
+            border: 1.1px solid ${dark ? 'rgba(236, 210, 158, 0.48)' : 'rgba(164, 130, 74, 0.48)'};
+            background: ${dark
+              ? 'radial-gradient(circle at 35% 30%, rgba(34, 44, 78, 0.96), rgba(14, 18, 36, 0.98))'
+              : 'radial-gradient(circle at 35% 30%, rgba(254, 251, 246, 0.98), rgba(232, 224, 212, 0.96))'};
+            color: ${dark ? 'rgba(224, 232, 248, 0.88)' : 'rgba(64, 54, 42, 0.86)'};
+            box-shadow: 0 8px 18px rgba(0, 0, 0, ${dark ? '0.70' : '0.15'}), inset 0 1px 0 rgba(255, 250, 236, ${dark ? '0.22' : '0.78'});
+            transition: transform 240ms cubic-bezier(0.22, 1.32, 0.36, 1), border-color 200ms ease, color 200ms ease, box-shadow 220ms ease;
+          }
+          .so-arc-btn:hover { border-color: #F6E2B4; color: ${dark ? '#FFF8E8' : '#583E18'}; box-shadow: 0 0 16px rgba(236, 210, 158, 0.34), 0 8px 18px rgba(0,0,0,0.68); }
+          .so-arc-btn.active {
+            border: 1.4px solid ${dark ? '#FAF0D4' : '#8F6D34'}; color: #241812;
+            background: radial-gradient(circle at 34% 28%, #FFFDF6 0%, #F7DFAC 34%, #E6B5AE 70%, #B48A52 100%);
+            box-shadow:
+              0 0 0 3px rgba(244, 218, 162, 0.24),
+              0 0 20px rgba(244, 214, 152, 0.54),
+              0 0 30px rgba(242, 152, 192, 0.34),
+              0 10px 24px rgba(0, 0, 0, ${dark ? '0.74' : '0.20'}),
+              inset 0 1px 2px rgba(255, 253, 246, 0.85);
+          }
+          .so-arc-btn.active::after {
+            content: ''; position: absolute; inset: -6.5px; border-radius: 50%; pointer-events: none;
+            border: 1px dashed rgba(246, 224, 174, 0.82);
+            animation: soSpinGlacial 16s linear infinite;
+          }
+          .so-arc-tip {
+            position: absolute; right: calc(100% + 9px); top: 50%; transform: translateY(-50%) translateX(4px);
+            padding: 4px 9px; border-radius: 6px; white-space: nowrap; pointer-events: none;
+            font-size: 11px; font-weight: 500; letter-spacing: 0.04em;
+            border: 1px solid ${brassHair};
+            background: ${dark ? 'rgba(12, 15, 26, 0.95)' : 'rgba(254, 252, 247, 0.97)'};
+            color: ${brassMuted}; box-shadow: 0 6px 18px rgba(0,0,0,0.42);
+            opacity: 0; transition: opacity 160ms ease, transform 180ms ease;
+          }
+          .so-arc-btn:hover .so-arc-tip { opacity: 1; transform: translateY(-50%) translateX(0); }
+
+          /* PLANE 5 (Z = +52px): Foreground Micro-Etched Optical Crystal Shards */
+          .so-p-front {
+            position: absolute; inset: 0; pointer-events: none; z-index: 5;
+            transform: translateZ(${depthOn ? '52px' : '0px'});
+          }
+
+          .so-head {
+            position: relative; z-index: 2;
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+            margin-bottom: 8px; padding-bottom: 8px;
+            border-bottom: 1px solid ${dark ? 'rgba(214, 190, 144, 0.18)' : 'rgba(156, 126, 76, 0.22)'};
+          }
+          .so-title-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+          .so-title {
+            font-size: 16.5px; font-weight: 600; font-style: italic;
+            color: ${dark ? '#EDE1CA' : '#3C2D18'}; letter-spacing: 0.05em; line-height: 1.15;
+          }
+          .so-ver {
+            font-size: 9px; font-weight: 600; letter-spacing: 0.11em; padding: 1.5px 6px;
+            border-radius: 4px; border: 1px solid ${brassHair};
+            background: ${dark ? 'rgba(214, 190, 144, 0.08)' : 'rgba(156, 126, 76, 0.10)'}; color: ${brassMuted};
+          }
+          .so-sub { font-size: 9.5px; opacity: 0.68; margin-top: 2px; font-style: italic; letter-spacing: 0.07em; text-transform: uppercase; }
+          .so-x {
+            width: 24px; height: 24px; border-radius: 50%; border: 1px solid ${brassHair};
+            background: ${dark ? 'rgba(12, 16, 28, 0.62)' : 'rgba(255,255,255,0.68)'};
+            color: ${brassMuted}; cursor: pointer; font-size: 13px; line-height: 1; flex-shrink: 0;
+            transition: border-color 160ms ease, color 160ms ease, transform 180ms ease;
+          }
+          .so-x:hover { border-color: ${brassMuted}; color: ${dark ? '#FFF6E4' : '#2A1D0A'}; transform: rotate(90deg); }
+
+          .so-poetic-bar {
+            position: relative; z-index: 2;
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 7px; font-size: 11px; font-style: italic; color: ${brassMuted};
+            letter-spacing: 0.04em;
+          }
+          .so-poetic-bar small { font-style: normal; font-size: 9px; letter-spacing: 0.08em; opacity: 0.56; }
+          .so-scroll {
+            position: relative; z-index: 2; flex: 1; overflow-y: auto; padding-right: 3px;
+            max-height: calc(100vh - 214px);
+          }
+          .so-scroll::-webkit-scrollbar { width: 4px; }
+          .so-scroll::-webkit-scrollbar-thumb { background: ${brassHair}; border-radius: 99px; }
+
           .so-pane { display: none; }
-          .so-pane.active { display: block; }
+          .so-pane.active { display: block; animation: soPaneFade 180ms ease; }
+          @keyframes soPaneFade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
           .so-sec { margin-top: 8px; }
-          .so-lbl { font-size: 11px; font-weight: 600; opacity: 0.86; margin-bottom: 5px; display: flex; justify-content: space-between; }
-          .so-seg { display: flex; gap: 6px; margin-bottom: 6px; }
-          .so-seg button { flex: 1; padding: 6px 4px; border-radius: 8px; font-size: 11px; cursor: pointer; border: 1px solid ${t.rim}; background: transparent; color: inherit; }
-          .so-seg button.active { background: linear-gradient(135deg, ${t.rose}, ${t.gold}); color: #140D18; border-color: transparent; font-weight: 700; }
-          input[type="range"] { width: 100%; accent-color: ${t.rose}; cursor: pointer; margin-bottom: 5px; }
-          .so-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-          .so-tgl { display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; padding: 6px 8px; border-radius: 8px; border: 1px solid ${t.goldDim}; background: ${t.goldSoft}; }
+          .so-lbl {
+            font-size: 11px; font-weight: 600; opacity: 0.88; margin-bottom: 5px;
+            display: flex; justify-content: space-between; align-items: center; letter-spacing: 0.03em;
+          }
+          .so-seg { display: flex; gap: 5px; margin-bottom: 6px; }
+          .so-seg button {
+            flex: 1; padding: 6px 4px; border-radius: 7px; font-size: 11px; cursor: pointer;
+            border: 1px solid ${brassHair}; background: ${dark ? 'rgba(16, 20, 34, 0.56)' : 'rgba(255,255,255,0.68)'};
+            color: inherit; transition: border-color 160ms ease, background 180ms ease;
+          }
+          .so-seg button:hover { border-color: ${brassMuted}; }
+          .so-seg button.active {
+            background: linear-gradient(142deg, #EFE0BE 0%, #C6A66D 54%, #9E7F4B 100%);
+            color: #19140E; border-color: transparent; font-weight: 700;
+          }
+          input[type="range"] { width: 100%; accent-color: ${brassMuted}; cursor: pointer; margin-bottom: 5px; }
+
+          /* 3. 高级珠宝金托月光石 / 玫瑰星辉拨钮开关 (Zero-Plastic Opulent Cabochon) */
+          .so-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 5.5px; }
+          .so-tgl {
+            position: relative; display: flex; align-items: center; gap: 7px;
+            font-size: 11px; cursor: pointer; padding: 6.5px 8px; border-radius: 9px;
+            border: 1px solid ${dark ? 'rgba(154, 202, 238, 0.16)' : 'rgba(164, 130, 74, 0.22)'};
+            background: ${dark ? 'linear-gradient(135deg, rgba(16, 24, 52, 0.56), rgba(22, 18, 42, 0.50))' : 'rgba(255, 252, 246, 0.78)'};
+            transition: border-color 200ms ease, background 200ms ease, transform 180ms ease;
+            user-select: none;
+          }
           .so-tgl.full { grid-column: 1 / -1; }
-          .so-tgl input { accent-color: ${t.rose}; margin: 0; }
-          .so-btns { display: flex; gap: 6px; margin-top: 8px; }
-          .so-btn { flex: 1; padding: 7px 8px; border-radius: 9px; font-size: 11px; font-weight: 600; cursor: pointer; border: 1px solid ${t.rim}; background: ${t.goldSoft}; color: inherit; }
-          .so-btn:hover { border-color: ${t.gold}; background: ${t.roseDim}; }
+          .so-tgl:hover {
+            border-color: ${brassHair};
+            background: ${dark ? 'linear-gradient(135deg, rgba(24, 34, 68, 0.72), rgba(38, 24, 56, 0.64))' : 'rgba(255, 250, 242, 0.96)'};
+          }
+          .so-tgl:has(input:checked) {
+            border-color: ${dark ? 'rgba(236, 210, 158, 0.42)' : 'rgba(176, 134, 72, 0.48)'};
+            background: ${dark
+              ? 'linear-gradient(135deg, rgba(236, 210, 158, 0.11), rgba(242, 152, 192, 0.085), rgba(140, 208, 250, 0.05))'
+              : 'linear-gradient(135deg, rgba(236, 206, 152, 0.24), rgba(236, 168, 196, 0.14))'};
+          }
+          .so-tgl input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+          .so-tgl-mark {
+            width: 12px; height: 12px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+            color: ${dark ? 'rgba(156, 198, 232, 0.52)' : 'rgba(116, 132, 156, 0.54)'};
+            transition: color 220ms ease, transform 240ms ease, filter 220ms ease;
+          }
+          .so-tgl input:checked ~ .so-tgl-mark {
+            color: ${dark ? '#F4DAA0' : '#967032'}; transform: rotate(45deg) scale(1.08);
+            filter: drop-shadow(0 0 6px rgba(244, 218, 160, 0.72));
+          }
+          .so-tgl-txt {
+            flex: 1; min-width: 0; line-height: 1.32; letter-spacing: 0.012em;
+            color: ${dark ? 'rgba(226, 232, 246, 0.84)' : 'rgba(42, 46, 58, 0.86)'};
+            transition: color 180ms ease;
+          }
+          .so-tgl input:checked ~ .so-tgl-txt { color: ${dark ? '#FFF8EC' : '#241B0E'}; }
+          .so-tgl-cap {
+            position: relative; width: 38px; height: 18px; flex-shrink: 0; border-radius: 999px;
+            background: ${dark ? 'linear-gradient(180deg, #090F22 0%, #131E3E 100%)' : 'linear-gradient(180deg, #D5DCE8 0%, #C6D0E0 100%)'};
+            border: 1px solid ${dark ? 'rgba(156, 200, 236, 0.34)' : 'rgba(124, 140, 166, 0.42)'};
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, ${dark ? '0.74' : '0.18'});
+            transition: border-color 220ms ease, background 220ms ease, box-shadow 220ms ease;
+          }
+          .so-tgl-cap::before {
+            content: ''; position: absolute; left: 7px; right: 7px; top: 50%; height: 1px;
+            background: ${dark ? 'rgba(156, 204, 238, 0.28)' : 'rgba(92, 110, 136, 0.26)'}; transform: translateY(-50%);
+          }
+          .so-tgl-knob {
+            position: absolute; top: 1.5px; left: 2px; width: 13px; height: 13px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(circle at 38% 36%, #EAF6FF 0%, #9CC7E6 48%, #547A9E 100%);
+            border: 1.1px solid rgba(212, 230, 246, 0.78);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, ${dark ? '0.64' : '0.24'}), 0 0 6px rgba(142, 212, 250, 0.30);
+            transition: transform 260ms cubic-bezier(0.22, 1.32, 0.36, 1), background 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+          }
+          .so-tgl-knob svg { width: 8px; height: 8px; color: #162642; transition: transform 360ms cubic-bezier(0.22, 1.32, 0.36, 1); }
+          .so-tgl input:checked ~ .so-tgl-cap {
+            background: ${dark ? 'linear-gradient(90deg, rgba(46, 28, 48, 0.96) 0%, rgba(86, 56, 58, 0.94) 58%, rgba(120, 88, 56, 0.96) 100%)' : 'linear-gradient(90deg, #C8A2B2 0%, #CFA97E 100%)'};
+            border-color: ${dark ? 'rgba(242, 216, 162, 0.74)' : 'rgba(156, 114, 52, 0.72)'};
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, ${dark ? '0.58' : '0.18'}), 0 0 11px rgba(238, 174, 152, 0.28);
+          }
+          .so-tgl input:checked ~ .so-tgl-cap::before {
+            background: linear-gradient(90deg, rgba(242, 162, 198, 0.65), rgba(248, 224, 166, 0.85));
+          }
+          .so-tgl input:checked ~ .so-tgl-cap .so-tgl-knob {
+            transform: translateX(19px);
+            background: radial-gradient(circle at 38% 34%, #FFFBF0 0%, #F5D69E 44%, #DE9EB6 84%, #A87E48 100%);
+            border: 1.2px solid #F6E6C2;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, ${dark ? '0.62' : '0.26'}), 0 0 11px rgba(246, 214, 148, 0.62), 0 0 16px rgba(242, 152, 192, 0.34);
+          }
+          .so-tgl input:checked ~ .so-tgl-cap .so-tgl-knob svg { transform: rotate(135deg); color: #3A2218; }
+
+          .so-btns { display: flex; gap: 6px; margin-top: 7px; }
+          .so-btn {
+            flex: 1; padding: 6.5px 8px; border-radius: 7px; font-size: 11px; font-weight: 500; cursor: pointer;
+            border: 1px solid ${brassHair};
+            background: ${dark ? 'linear-gradient(180deg, rgba(28, 32, 48, 0.68), rgba(18, 21, 34, 0.80))' : 'linear-gradient(180deg, rgba(255,253,249,0.88), rgba(242,236,226,0.92))'};
+            color: inherit; transition: border-color 160ms ease, background 180ms ease;
+          }
+          .so-btn:hover { border-color: ${brassMuted}; background: ${dark ? 'rgba(214, 190, 144, 0.14)' : 'rgba(182, 144, 82, 0.14)'}; }
           .so-btn:disabled { opacity: 0.55; cursor: wait; }
           .so-btn-full {
-            width: 100%; margin-top: 8px; padding: 7px 10px; border-radius: 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-            border: 1px solid ${t.gold}; color: inherit; background: linear-gradient(135deg, ${t.roseDim}, ${t.goldSoft});
+            width: 100%; margin-top: 8px; padding: 7.5px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+            border: 1px solid ${brassHair}; color: inherit;
+            background: linear-gradient(135deg, rgba(214, 190, 144, 0.14), rgba(188, 126, 152, 0.10));
+            transition: border-color 180ms ease, background 180ms ease;
           }
+          .so-btn-full:hover { border-color: ${brassMuted}; background: linear-gradient(135deg, rgba(214, 190, 144, 0.22), rgba(188, 126, 152, 0.16)); }
+
+          .so-pager {
+            position: relative; z-index: 2; margin-top: 8px; padding-top: 7px;
+            border-top: 1px solid ${dark ? 'rgba(214, 190, 144, 0.14)' : 'rgba(156, 126, 76, 0.18)'};
+            display: flex; align-items: center; justify-content: center; gap: 9px;
+          }
+          .so-pg-arr { border: 0; background: transparent; color: ${t.mutedFg}; cursor: pointer; font-size: 11px; padding: 2px 5px; line-height: 1; }
+          .so-pg-arr:hover { color: ${brassMuted}; }
+          .so-pg-dot { border: 0; background: transparent; cursor: pointer; padding: 2px; line-height: 1; font-size: 10px; color: ${dark ? 'rgba(182, 200, 224, 0.38)' : 'rgba(128, 138, 156, 0.50)'}; }
+          .so-pg-dot.active { color: ${brassMuted}; transform: scale(1.2); }
+
           .so-toast {
             position: fixed; top: 48px; right: 20px; max-width: 355px; padding: 11px 14px; border-radius: 14px;
-            pointer-events: none; border: 1px solid ${t.gold}; background: ${t.popoverBg}; color: ${t.fg};
+            pointer-events: none; border: 1px solid ${brassHair}; background: ${t.popoverBg}; color: ${t.fg};
             backdrop-filter: blur(18px); box-shadow: ${t.shadow};
             opacity: 0; transform: translateY(-8px); transition: opacity 240ms ease, transform 240ms ease;
           }
@@ -3319,139 +4457,383 @@ ${bundle.userCss || ''}
           .so-ts { font-size: 10.5px; font-weight: 700; color: ${t.rose}; letter-spacing: 0.08em; margin-bottom: 3px; }
           .so-tt { font-size: 12px; line-height: 1.5; }
         </style>
+
         <div class="so-fab-bar">
-          <button class="so-clock-chip${isBusyNow ? ' busy' : ''}" id="soClock" title="桑多涅发条状态（点击聆听少偶彩蛋语录）">
+          <button class="so-clock-chip${isBusyNow ? ' busy' : ''}${studioOpen ? ' open' : ''}" id="soClock" title="桑多涅发条状态（点击聆听少偶彩蛋语录）">
             <span class="so-clock-gear">⚙</span>
             <span id="soClockTxt">${isBusyNow ? '发条超速 · 霜月推演中' : '发条平稳 · 待机'}</span>
           </button>
-          <button class="so-fab" id="soFab" title="少偶 v4.0 · 外观与桌宠控制中心（Ctrl+Shift+M 专注模式）">✦ 少偶</button>
+          <button class="so-fab${studioOpen ? ' open' : ''}${isBusyNow ? ' busy' : ''}" id="soFab" title="少偶 · 双席怀表星核（点击展开 5 层 3D 精工控制舱 / Ctrl+Shift+M 专注模式）" aria-label="少偶怀表星核控制中心">
+            <svg class="so-orb-svg" viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="11.2" stroke="${dark ? '#D8BF8E' : '#8F6D34'}" stroke-width="0.9" stroke-dasharray="1.8 2.4"/>
+              <circle cx="16" cy="16" r="8.2" stroke="${dark ? 'rgba(164, 202, 230, 0.45)' : 'rgba(84, 126, 168, 0.45)'}" stroke-width="0.65"/>
+              <path d="M9.5 17 C11.5 11.8, 14 10.5, 16 13 C18 10.5, 20.5 11.8, 22.5 17 C19.8 15.6, 17.8 16.2, 16 18.8 C14.2 16.2, 12.2 15.6, 9.5 17 Z" fill="${dark ? 'rgba(220, 238, 252, 0.28)' : 'rgba(92, 134, 176, 0.22)'}" stroke="${dark ? '#DCEEFB' : '#5878A0'}" stroke-width="0.8"/>
+              <polygon points="16,9.5 17.4,14.6 22.5,16 17.4,17.4 16,22.5 14.6,17.4 9.5,16 14.6,14.6" fill="${dark ? '#EDE0C2' : '#8A6732'}" opacity="0.92"/>
+              <circle cx="16" cy="16" r="1.5" fill="${dark ? '#181C2A' : '#FAF7F0'}"/>
+            </svg>
+          </button>
         </div>
-        <div class="so-panel">
-          <div class="so-head">
-            <div>
-              <div class="so-title">少偶 · 霜月奇械 v8.2</div>
-              <div class="so-sub">追月亮的猫 Live2D 灵动岛 · 0闪烁高清版</div>
-            </div>
-            <button class="so-x" id="soX">×</button>
-          </div>
-          <div class="so-tabs">
-            <button class="so-tab${studioTab === 'look' ? ' active' : ''}" data-tab="look">外观画质</button>
-            <button class="so-tab${studioTab === 'gallery' ? ' active' : ''}" data-tab="gallery">每日画卷</button>
-            <button class="so-tab${studioTab === 'pets' ? ' active' : ''}" data-tab="pets">桌宠特效</button>
-          </div>
 
-          <div class="so-pane${studioTab === 'look' ? ' active' : ''}">
-            <div class="so-sec">
-              <div class="so-lbl"><span>明暗主题与材质</span></div>
-              <div class="so-seg">
-                ${[['auto', '自动'], ['dark', '霜月极夜'], ['warm', '枫丹暖炭'], ['light', '白昼茶室']].map(([v, l]) =>
-                  `<button class="${cfg.colorMode === v ? 'active' : ''}" data-cm="${v}">${l}</button>`).join('')}
-              </div>
-              <div class="so-seg">
-                ${[['liquid', '琉璃透光'], ['frosted', '柔雾护眼'], ['solid', '清晰实底']].map(([v, l]) =>
-                  `<button class="${cfg.glassStyle === v ? 'active' : ''}" data-gs="${v}">${l}</button>`).join('')}
-              </div>
+        <div class="so-stage-vp" id="soStage">
+          <div class="so-deck-3d${studioOpen && !studioClosing ? ' open' : ''}${studioClosing ? ' closing' : ''}" id="soDeck3d">
+            <!-- PLANE 1 (Z = -62px): Deep Stained-Glass Jewel Aurora & Grand Celestial Astrolabe -->
+            <div class="so-p-deep" aria-hidden="true">
+              <div class="so-deep-mist"></div>
+              <svg class="so-deep-reticle" viewBox="0 0 340 340" fill="none">
+                <defs>
+                  <linearGradient id="soDeepGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#F7E4BA"/>
+                    <stop offset="50%" stop-color="#C9A56B"/>
+                    <stop offset="100%" stop-color="#E8A2BE"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="170" cy="170" r="154" stroke="url(#soDeepGold)" stroke-width="0.8" stroke-dasharray="2 5"/>
+                <circle cx="170" cy="170" r="138" stroke="url(#soDeepGold)" stroke-width="1.1" opacity="0.82"/>
+                <circle cx="170" cy="170" r="118" stroke="#9BD8FA" stroke-width="0.75" stroke-dasharray="10 6" opacity="0.75"/>
+                <circle cx="170" cy="170" r="94" stroke="#F0A8C4" stroke-width="0.7" opacity="0.58"/>
+                <path d="M170 16 L180 156 L324 170 L180 184 L170 324 L160 184 L16 170 L160 156 Z" stroke="url(#soDeepGold)" stroke-width="0.7" fill="rgba(244,218,162,0.04)"/>
+                <circle cx="170" cy="32" r="2.5" fill="#FAF0D4"/><circle cx="308" cy="170" r="2.3" fill="#9BD8FA"/>
+                <circle cx="170" cy="308" r="2.3" fill="#F2A4C4"/><circle cx="32" cy="170" r="2.5" fill="#FAF0D4"/>
+              </svg>
             </div>
-            <div class="so-sec">
-              <div class="so-lbl"><span>壁纸显影度</span><span id="vWp">${Math.round(cfg.wallpaperOpacity * 100)}%</span></div>
-              <input type="range" min="0" max="100" value="${Math.round(cfg.wallpaperOpacity * 100)}" id="rWp"/>
-              <div class="so-lbl"><span>护眼遮罩</span><span id="vSc">${Math.round(cfg.wallpaperScrim * 100)}%</span></div>
-              <input type="range" min="10" max="88" value="${Math.round(cfg.wallpaperScrim * 100)}" id="rSc"/>
-              <div class="so-lbl"><span>毛玻璃模糊</span><span id="vBl">${cfg.glassBlur}px</span></div>
-              <input type="range" min="0" max="28" value="${cfg.glassBlur}" id="rBl"/>
-            </div>
-            <div class="so-toggles" style="margin-top:8px;">
-              <label class="so-tgl full"><input type="checkbox" id="cFocus" ${cfg.focusMode ? 'checked' : ''}/>专注护眼模式（快捷键 Ctrl+Shift+M）</label>
-            </div>
-            <div class="so-btns">
-              <button class="so-btn" id="bPick">更换固定壁纸</button>
-              <button class="so-btn" id="bReset">恢复默认壁纸</button>
-            </div>
-          </div>
 
-          <div class="so-pane${studioTab === 'gallery' ? ' active' : ''}">
-            <div class="so-toggles">
-              <label class="so-tgl"><input type="checkbox" id="cHr" ${cfg.showHeroBanner ? 'checked' : ''}/>首页画卷框</label>
-              <label class="so-tgl"><input type="checkbox" id="cRot" ${cfg.heroRotate ? 'checked' : ''}/>自动轮播</label>
-              <label class="so-tgl full"><input type="checkbox" id="cLiveMot" ${cfg.livingMotion ? 'checked' : ''}/>✨ 静态画卷灵动光影（2.5D 微推镜 + 霜月极光）</label>
-              <label class="so-tgl full"><input type="checkbox" id="cLiveVid" ${cfg.liveVideoEnabled ? 'checked' : ''}/>🎬 动态视频壁纸模式（Evergarden 零拷贝流式）</label>
-              <label class="so-tgl full"><input type="checkbox" id="cSync" ${cfg.wallpaperSyncHero ? 'checked' : ''}/>全窗背景随画卷无缝溶解轮播</label>
-              <label class="so-tgl full"><input type="checkbox" id="cSyncWE" ${cfg.syncWallpaperEngine ? 'checked' : ''}/>收藏时同步导入 Wallpaper Engine</label>
-              <label class="so-tgl full"><input type="checkbox" id="cNotifOS" ${cfg.enableDesktopNotifications !== false ? 'checked' : ''}/>🔔 窗口失焦时弹出 Windows 系统桌面通知</label>
-              <label class="so-tgl full"><input type="checkbox" id="cNotifDnd" ${cfg.notifyDnd ? 'checked' : ''}/>🔕 通知免打扰模式 (DND)</label>
-              <label class="so-tgl full"><input type="checkbox" id="cAcoustic" ${cfg.enableAcousticFx !== false ? 'checked' : ''}/>🔊 霜月奇械微交互音效（发条棘轮 / 风铃 / 八音盒）</label>
-              <label class="so-tgl full"><input type="checkbox" id="cCodeFold" ${cfg.enableCodeFold !== false ? 'checked' : ''}/>📜 超长代码块智能折叠与一键复制条</label>
-              <label class="so-tgl full"><input type="checkbox" id="cStartupSplash" ${cfg.enableStartupSplash !== false ? 'checked' : ''}/>🌙 启动时播放原神大活动风「霜月奇械」实画开屏</label>
-              <label class="so-tgl full"><input type="checkbox" id="cBuiltInMem" ${cfg.enableBuiltInMemory === true ? 'checked' : ''}/>🧠 启用主题内置 4 态永久记忆（用 agy-soul 时建议关闭）</label>
-              <label class="so-tgl full"><input type="checkbox" id="cBuiltInPersona" ${cfg.enableBuiltInPersonas === true ? 'checked' : ''}/>🎭 启用主题内置角色/决策模式切换（用 agy-soul 时建议关闭）</label>
+            <!-- PLANE 2 (Z = -28px): Opulent Sweeping Columbina Six-Winged Seraph Plumes & Pearl-Lace Veil -->
+            <div class="so-p-wings" aria-hidden="true">
+              <svg class="so-wings-svg" viewBox="0 0 600 580" fill="none">
+                <defs>
+                  <linearGradient id="soSilkFrost" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#C8E8FF" stop-opacity="0.06"/>
+                    <stop offset="48%" stop-color="${dark ? '#DFF2FF' : '#7CA6CC'}" stop-opacity="${dark ? '0.28' : '0.20'}"/>
+                    <stop offset="84%" stop-color="${dark ? '#FFFFFF' : '#96B8D8'}" stop-opacity="${dark ? '0.54' : '0.36'}"/>
+                    <stop offset="100%" stop-color="#F6D8E6" stop-opacity="0.46"/>
+                  </linearGradient>
+                  <linearGradient id="soSilkQuill" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#D9BC84" stop-opacity="0.16"/>
+                    <stop offset="60%" stop-color="${dark ? '#F4F8FF' : '#7E98B4'}" stop-opacity="0.72"/>
+                    <stop offset="100%" stop-color="${dark ? '#FFFBF0' : '#A68854'}" stop-opacity="0.92"/>
+                  </linearGradient>
+                  <linearGradient id="soSilkRose" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FFEAF2" stop-opacity="0.08"/>
+                    <stop offset="56%" stop-color="#F0B8CE" stop-opacity="${dark ? '0.28' : '0.24'}"/>
+                    <stop offset="100%" stop-color="#FBEAD0" stop-opacity="0.46"/>
+                  </linearGradient>
+                </defs>
+                <path d="M116 48 C236 2, 396 4, 576 38" stroke="url(#soSilkQuill)" stroke-width="0.9" stroke-dasharray="3 4" opacity="0.62"/>
+                <path d="M140 60 C252 16, 404 16, 566 52" stroke="rgba(244, 184, 210, 0.44)" stroke-width="0.7" opacity="0.68"/>
+                <path d="M342 82 C416 18, 502 4, 582 22 C534 50, 476 72, 408 88 Z" fill="url(#soSilkFrost)" stroke="url(#soSilkQuill)" stroke-width="0.85"/>
+                <path d="M350 83 C424 34, 498 18, 572 24" stroke="url(#soSilkQuill)" stroke-width="0.9" stroke-linecap="round"/>
+                <g stroke="${dark ? 'rgba(242,248,255,0.42)' : 'rgba(116,144,174,0.34)'}" stroke-width="0.6">
+                  <path d="M412 52 L442 32"/><path d="M442 42 L476 22"/><path d="M476 32 L512 16"/>
+                  <path d="M432 66 L472 52"/><path d="M470 56 L510 42"/>
+                </g>
+                <path d="M368 108 C448 62, 524 58, 588 90 C534 106, 474 118, 412 124 Z" fill="url(#soSilkRose)" stroke="rgba(248,218,228,0.56)" stroke-width="0.75"/>
+                <path d="M376 110 C452 80, 518 76, 578 90" stroke="rgba(255,242,226,0.70)" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M388 142 C458 110, 524 114, 570 148 C520 154, 464 156, 414 154 Z" fill="url(#soSilkFrost)" opacity="0.82" stroke="rgba(232,244,255,0.40)" stroke-width="0.65"/>
+                <path d="M168 506 C106 544, 48 552, 12 534 C60 512, 108 496, 174 488 Z" fill="url(#soSilkFrost)" stroke="url(#soSilkQuill)" stroke-width="0.75"/>
+                <path d="M184 526 C136 558, 84 570, 52 558 C94 540, 138 526, 188 514 Z" fill="url(#soSilkRose)" opacity="0.74" stroke="rgba(248,218,228,0.42)" stroke-width="0.6"/>
+                <path d="M434 492 C494 524, 546 532, 576 510 C536 492, 492 478, 444 472 Z" fill="url(#soSilkRose)" opacity="0.78" stroke="rgba(248,226,204,0.46)" stroke-width="0.7"/>
+              </svg>
             </div>
-            <div class="so-btns" style="margin-top:6px;">
-              <button class="so-btn" id="bPlaySplash">🎬 试播霜月奇械开屏</button>
-              <button class="so-btn" id="bTestNotif">🔔 测试桌面通知</button>
-              <button class="so-btn" id="bTestAudio">🔊 试听八音盒</button>
-            </div>
-            <div class="so-sec" style="margin-top:8px;">
-              <div class="so-lbl"><span>🎨 角色皮肤包 (theme-pack.json)</span><span>${cfg.activePackName || '少偶 · 霜月奇械'}</span></div>
-              <div class="so-btns">
-                <button class="so-btn" id="bExportPack">📦 导出当前皮肤包</button>
-                <button class="so-btn" id="bImportPack">📥 导入角色皮肤包</button>
-              </div>
-            </div>
-            <div class="so-sec">
-              <div class="so-lbl"><span>动态视频壁纸源</span><span style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${bundle.assets && bundle.assets.liveVideoName ? bundle.assets.liveVideoName : '未选择'}</span></div>
-              <div class="so-btns" style="margin-top:4px;">
-                <button class="so-btn" id="bPickLiveVid">🎬 选本地 MP4/WebM</button>
-                <button class="so-btn" id="bScanLiveVid">🌌 扫描 WE / Evergarden</button>
-              </div>
-              ${liveVideosList.length > 0 ? `
-                <select id="sLiveVid" style="width:100%;margin-top:6px;height:28px;border-radius:8px;padding:0 6px;font-size:11px;border:1px solid ${t.rim};background:${dark ? '#0D1326' : '#FFFDF9'};color:${t.fg};">
-                  <option value="">-- 选择本机动态视频壁纸（共 ${liveVideosList.length} 个）--</option>
-                  ${liveVideosList.map((v) => `<option value="${v.path.replace(/"/g, '&quot;')}" ${cfg.liveVideoPath === v.path ? 'selected' : ''}>[${v.source}] ${v.name} (${v.sizeMb}MB)</option>`).join('')}
-                </select>
-              ` : ''}
-            </div>
-            <div class="so-sec">
-              <div class="so-lbl"><span>轮播间隔</span><span id="vInt">${cfg.heroIntervalSec}s</span></div>
-              <input type="range" min="5" max="60" value="${cfg.heroIntervalSec}" id="rInt"/>
-            </div>
-            <div class="so-btns">
-              <button class="so-btn" id="bDailyRefresh" ${refreshingDaily ? 'disabled' : ''}>${refreshingDaily ? '⏳ 抓取中...' : '✨ 换一批新壁纸'}</button>
-              <button class="so-btn" id="bSaveCurrent">💾 收藏当前壁纸</button>
-            </div>
-            <div class="so-btns">
-              <button class="so-btn" id="bNextSlide">下一张画卷</button>
-              <button class="so-btn" id="bOpenSlides">画卷文件夹</button>
-            </div>
-            <div class="so-btns">
-              <button class="so-btn" id="bPickSaveDir">更改收藏目录</button>
-              <button class="so-btn" id="bOpenSaveDir">打开收藏目录</button>
-            </div>
-            <div class="so-btns">
-              <button class="so-btn" id="bPickHero">添加置顶画卷</button>
-              <button class="so-btn" id="bResetHero">清除置顶</button>
-            </div>
-          </div>
 
-          <div class="so-pane${studioTab === 'pets' ? ' active' : ''}">
-            <div class="so-toggles">
-              <label class="so-tgl full"><input type="checkbox" id="cPets" ${cfg.showComposerPets ? 'checked' : ''}/>输入框活体双桌宠（少女 × 木偶）</label>
-              <label class="so-tgl full"><input type="checkbox" id="cPetAuto" ${cfg.petAutoSend ? 'checked' : ''}/>点击 A/B/C 建议卡直接发送回复</label>
-              <label class="so-tgl"><input type="checkbox" id="cAv" ${cfg.showAvatars ? 'checked' : ''}/>角色头像徽章</label>
-              <label class="so-tgl"><input type="checkbox" id="cFx" ${cfg.showOrnamentFx ? 'checked' : ''}/>月相与发条</label>
-              <label class="so-tgl full"><input type="checkbox" id="cPt" ${cfg.showParticles ? 'checked' : ''}/>羽瓣 / 冰晶 / 金尘微粒</label>
+            <!-- PLANE 4 (Z = +34px): Ornate Dual-Layer Fontaine III · VII Baroque Astrolabe Dial -->
+            <div class="so-dial-rail" role="tablist" aria-label="少偶巴洛克双层星仪导航">
+              <svg class="so-gear-svg" id="soGearWheel" viewBox="0 0 260 260" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="soSatinBrass" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FFF6DF"/>
+                    <stop offset="30%" stop-color="#DFC186"/>
+                    <stop offset="62%" stop-color="#F2C8D8"/>
+                    <stop offset="100%" stop-color="#9A7642"/>
+                  </linearGradient>
+                  <radialGradient id="soDialRing" cx="50%" cy="50%" r="50%">
+                    <stop offset="58%" stop-color="rgba(12, 16, 36, 0)"/>
+                    <stop offset="68%" stop-color="${dark ? 'rgba(15, 22, 48, 0.90)' : 'rgba(246, 240, 232, 0.92)'}"/>
+                    <stop offset="94%" stop-color="${dark ? 'rgba(34, 22, 52, 0.94)' : 'rgba(236, 226, 220, 0.94)'}"/>
+                    <stop offset="100%" stop-color="rgba(242, 214, 158, 0.28)"/>
+                  </radialGradient>
+                </defs>
+                <circle cx="130" cy="130" r="118" stroke="url(#soSatinBrass)" stroke-width="3.0" stroke-dasharray="1.6 3.6" opacity="0.92"/>
+                <circle cx="130" cy="130" r="113" stroke="url(#soSatinBrass)" stroke-width="1.15"/>
+                <circle cx="130" cy="130" r="105" fill="url(#soDialRing)" stroke="url(#soSatinBrass)" stroke-width="1.4"/>
+                <circle cx="130" cy="130" r="88" stroke="#A6DCFA" stroke-width="0.75" stroke-dasharray="2.2 4.4" opacity="0.72"/>
+                <circle cx="130" cy="130" r="76" stroke="url(#soSatinBrass)" stroke-width="1.0" opacity="0.78"/>
+                <g fill="${dark ? '#FAF0D4' : '#7A5924'}" font-family="Georgia, serif" font-size="9.5" font-style="italic" text-anchor="middle" opacity="0.88">
+                  <text x="130" y="34">III</text>
+                  <text x="130" y="232">VII</text>
+                  <text x="34" y="133">✦</text>
+                  <text x="226" y="133">✦</text>
+                </g>
+                <circle cx="204" cy="56" r="2.3" fill="#FFF8E8" stroke="#D9B77B" stroke-width="0.7"/>
+                <circle cx="204" cy="204" r="2.3" fill="#F6D8E6" stroke="#D9B77B" stroke-width="0.7"/>
+                <circle cx="56" cy="56" r="2.3" fill="#DFF2FF" stroke="#D9B77B" stroke-width="0.7"/>
+                <circle cx="56" cy="204" r="2.3" fill="#FFF8E8" stroke="#D9B77B" stroke-width="0.7"/>
+              </svg>
+              <svg class="so-gear-inner-svg" viewBox="0 0 180 180" fill="none" aria-hidden="true">
+                <circle cx="90" cy="90" r="74" stroke="#EAB8C8" stroke-width="2.1" stroke-dasharray="2.2 4.2" opacity="0.72"/>
+                <circle cx="90" cy="90" r="66" stroke="#F0D9A8" stroke-width="0.85" opacity="0.74"/>
+                <g stroke="#F0D9A8" stroke-width="0.9" opacity="0.65">
+                  <path d="M90 16 C98 46, 98 62, 90 90 C82 62, 82 46, 90 16 Z"/>
+                  <path d="M90 164 C98 134, 98 118, 90 90 C82 118, 82 134, 90 164 Z"/>
+                  <path d="M16 90 C46 82, 62 82, 90 90 C62 98, 46 98, 16 90 Z"/>
+                  <path d="M164 90 C134 82, 118 82, 90 90 C118 98, 134 98, 164 90 Z"/>
+                </g>
+              </svg>
+              ${TAB_DEFS.map((tb) => `
+                <button class="so-arc-btn${studioTab === tb.id ? ' active' : ''}" data-tab="${tb.id}" style="transform:translateX(${tb.dx}px) translateZ(${studioTab === tb.id ? 18 : 7}px);" role="tab" aria-selected="${studioTab === tb.id}" title="${tb.label}">
+                  ${tb.icon}
+                  <span class="so-arc-tip">${tb.label}</span>
+                </button>
+              `).join('')}
             </div>
-            <button class="so-btn-full" id="bPlaySkit">♥ 触发一次双人互动小剧场</button>
-            <button class="so-btn-full" id="bQuote">✦ 聆听少偶茶会彩蛋语录 ⚙</button>
+
+            <!-- PLANE 5 (Z = +52px): Foreground Crystal Drop Pendant, Baroque Winding Key & Stardust -->
+            <div class="so-p-front" aria-hidden="true">
+              <svg viewBox="0 0 454 470" width="100%" height="100%" fill="none" style="overflow:visible;">
+                <defs>
+                  <linearGradient id="soDropGem" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+                    <stop offset="45%" stop-color="#B6E4FF" stop-opacity="0.34"/>
+                    <stop offset="100%" stop-color="#F4B2CE" stop-opacity="0.45"/>
+                  </linearGradient>
+                </defs>
+                <g>
+                  <circle cx="436" cy="40" r="5" stroke="#F4DFAF" stroke-width="0.9" fill="rgba(20,26,52,0.72)"/>
+                  <circle cx="436" cy="40" r="1.6" fill="#FFF8E6"/>
+                  <line x1="436" y1="45" x2="436" y2="66" stroke="#EED6A4" stroke-width="0.75"/>
+                  <circle cx="436" cy="55" r="1.3" fill="#F4B6CE"/>
+                  <polygon points="436,66 441.5,76 436,88 430.5,76" fill="url(#soDropGem)" stroke="#FAF0D4" stroke-width="0.8"/>
+                </g>
+                <polygon points="84,12 90,24 84,36 78,24" fill="url(#soDropGem)" stroke="#EBF6FF" stroke-width="0.8"/>
+                <path d="M68 46 L70 51 L75 53 L70 55 L68 60 L66 55 L61 53 L66 51 Z" fill="#FAF0D4" opacity="0.86"/>
+                <g transform="translate(68, 420) rotate(-24)" stroke="#F0D9A8" stroke-width="0.9" fill="none">
+                  <circle cx="0" cy="0" r="6.5" fill="rgba(20, 24, 48, 0.85)"/>
+                  <circle cx="-6.5" cy="-3" r="2.8" stroke="#F2B4CE" stroke-width="0.8"/>
+                  <circle cx="6.5" cy="-3" r="2.8" stroke="#9BD8FA" stroke-width="0.8"/>
+                  <circle cx="0" cy="0" r="1.8" fill="#FAF0D4" stroke="none"/>
+                  <line x1="0" y1="6.5" x2="0" y2="20"/>
+                  <line x1="0" y1="14.5" x2="4" y2="14.5"/><line x1="0" y1="17.8" x2="4.8" y2="17.8"/>
+                </g>
+                <polygon points="442,404 447,414 442,424 437,414" fill="rgba(244, 182, 206, 0.24)" stroke="#FAE0EC" stroke-width="0.8"/>
+              </svg>
+            </div>
+
+            <!-- PLANE 3 (Z = 0px): Royal Sapphire-Plum Guilloche Enamel Chamber + Baroque Gold Frame -->
+            <div class="so-panel">
+              <div class="so-grain"></div>
+              <div class="so-sheen"></div>
+              <div class="so-rail-shadow"></div>
+              <svg class="so-guilloche" viewBox="0 0 260 260" fill="none" aria-hidden="true">
+                <circle cx="130" cy="130" r="118" stroke="#EAD098" stroke-width="0.6" stroke-dasharray="2 4"/>
+                <circle cx="130" cy="130" r="92" stroke="#9BD8FA" stroke-width="0.6"/>
+                <circle cx="130" cy="130" r="64" stroke="#F0A8C4" stroke-width="0.6" stroke-dasharray="4 4"/>
+                <path d="M130 12 L136 124 L248 130 L136 136 L130 248 L124 136 L12 130 L124 124 Z" stroke="#EAD098" stroke-width="0.6"/>
+              </svg>
+              <svg class="so-baroque-frame" viewBox="0 0 364 460" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="360" height="456" rx="16" stroke="${brassHair}" stroke-width="0.8"/>
+                <path d="M104 2 C138 11, 164 11, 182 4 C200 11, 226 11, 260 2" stroke="#F4DFAF" stroke-width="0.9" opacity="0.74"/>
+                <polygon points="182,1 186,6 182,11 178,6" fill="#FAF0D4" opacity="0.84"/>
+                <path d="M304 8 C334 8, 354 14, 356 44" stroke="#F4DFAF" stroke-width="0.95" opacity="0.78"/>
+                <circle cx="352" cy="13" r="1.9" fill="#FFF7E2"/>
+                <path d="M304 452 C334 452, 354 446, 356 416" stroke="#F2B4CE" stroke-width="0.95" opacity="0.74"/>
+                <circle cx="352" cy="447" r="1.8" fill="#F6D8E6"/>
+              </svg>
+
+              <div class="so-head">
+                <div>
+                  <div class="so-title-row">
+                    <div class="so-title so-serif">ShaoOu · 霜羽奇械</div>
+                    <span class="so-ver">${depthOn ? 'HAUTE 3D' : 'v9.11'}</span>
+                  </div>
+                  <div class="so-sub so-serif">III Columbina · VII Sandrone · Celestial Atelier</div>
+                </div>
+                <button class="so-x" id="soX" title="坍缩为怀表星核">×</button>
+              </div>
+
+              <div class="so-poetic-bar so-serif">
+                <span>✦ ${curTabObj.poetic}</span>
+                <small>${depthOn ? '5-PLANE HAUTE 3D' : 'FLAT'}</small>
+              </div>
+
+              <div class="so-scroll">
+                <div class="so-pane${studioTab === 'look' ? ' active' : ''}">
+                  <div class="so-sec" style="margin-top:2px;">
+                    <div class="so-lbl so-serif"><span>明暗主题与矿晶材质</span></div>
+                    <div class="so-seg">
+                      ${[['auto', '自动'], ['dark', '霜月极夜'], ['warm', '枫丹暖炭'], ['light', '白昼茶室']].map(([v, l]) =>
+                        `<button class="${cfg.colorMode === v ? 'active' : ''}" data-cm="${v}">${l}</button>`).join('')}
+                    </div>
+                    <div class="so-seg">
+                      ${[['liquid', '琉璃透光'], ['frosted', '柔雾护眼'], ['solid', '清晰实底']].map(([v, l]) =>
+                        `<button class="${cfg.glassStyle === v ? 'active' : ''}" data-gs="${v}">${l}</button>`).join('')}
+                    </div>
+                  </div>
+                  <div class="so-sec">
+                    <div class="so-lbl"><span>壁纸显影度</span><span id="vWp">${Math.round(cfg.wallpaperOpacity * 100)}%</span></div>
+                    <input type="range" min="0" max="100" value="${Math.round(cfg.wallpaperOpacity * 100)}" id="rWp"/>
+                    <div class="so-lbl"><span>护眼遮罩</span><span id="vSc">${Math.round(cfg.wallpaperScrim * 100)}%</span></div>
+                    <input type="range" min="10" max="88" value="${Math.round(cfg.wallpaperScrim * 100)}" id="rSc"/>
+                    <div class="so-lbl"><span>毛玻璃模糊</span><span id="vBl">${cfg.glassBlur}px</span></div>
+                    <input type="range" min="0" max="28" value="${cfg.glassBlur}" id="rBl"/>
+                  </div>
+                  <div class="so-toggles" style="margin-top:8px;">
+                    ${starTgl('c3dDepth', depthOn, '5 层 3D 立体纵深视差引擎（跟手倾斜与折射）')}
+                    ${starTgl('cFocus', !!cfg.focusMode, '专注护眼模式（Ctrl+Shift+M）')}
+                  </div>
+                  <div class="so-btns">
+                    <button class="so-btn" id="bPick">更换固定壁纸</button>
+                    <button class="so-btn" id="bReset">恢复默认壁纸</button>
+                  </div>
+                </div>
+
+                <div class="so-pane${studioTab === 'gallery' ? ' active' : ''}">
+                  <div class="so-toggles">
+                    ${starTgl('cHr', !!cfg.showHeroBanner, '首页画卷框', '')}
+                    ${starTgl('cRot', !!cfg.heroRotate, '自动轮播', '')}
+                    ${starTgl('cLiveMot', !!cfg.livingMotion, '静态画卷 2.5D 灵动光影与霜月极光')}
+                    ${starTgl('cLiveVid', !!cfg.liveVideoEnabled, '动态视频壁纸（Evergarden 零拷贝）')}
+                    ${starTgl('cSync', !!cfg.wallpaperSyncHero, '全窗背景随画卷无缝溶解轮播')}
+                    ${starTgl('cSyncWE', !!cfg.syncWallpaperEngine, '收藏时同步导入 Wallpaper Engine')}
+                  </div>
+                  <div class="so-sec">
+                    <div class="so-lbl"><span>动态视频壁纸源</span><span style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${bundle.assets && bundle.assets.liveVideoName ? bundle.assets.liveVideoName : '未选择'}</span></div>
+                    <div class="so-btns" style="margin-top:4px;">
+                      <button class="so-btn" id="bPickLiveVid">选本地 MP4/WebM</button>
+                      <button class="so-btn" id="bScanLiveVid">扫描 WE / Evergarden</button>
+                    </div>
+                    ${liveVideosList.length > 0 ? `
+                      <select id="sLiveVid" style="width:100%;margin-top:6px;height:28px;border-radius:8px;padding:0 6px;font-size:11px;border:1px solid ${t.rim};background:${dark ? '#0D1326' : '#FFFDF9'};color:${t.fg};">
+                        <option value="">-- 选择本机动态视频壁纸（共 ${liveVideosList.length} 个）--</option>
+                        ${liveVideosList.map((v) => `<option value="${v.path.replace(/"/g, '&quot;')}" ${cfg.liveVideoPath === v.path ? 'selected' : ''}>[${v.source}] ${v.name} (${v.sizeMb}MB)</option>`).join('')}
+                      </select>
+                    ` : ''}
+                  </div>
+                  <div class="so-sec">
+                    <div class="so-lbl"><span>轮播间隔</span><span id="vInt">${cfg.heroIntervalSec}s</span></div>
+                    <input type="range" min="5" max="60" value="${cfg.heroIntervalSec}" id="rInt"/>
+                  </div>
+                  <div class="so-btns">
+                    <button class="so-btn" id="bDailyRefresh" ${refreshingDaily ? 'disabled' : ''}>${refreshingDaily ? '抓取中...' : '换一批新壁纸'}</button>
+                    <button class="so-btn" id="bSaveCurrent">收藏当前壁纸</button>
+                  </div>
+                  <div class="so-btns">
+                    <button class="so-btn" id="bNextSlide">下一张画卷</button>
+                    <button class="so-btn" id="bOpenSlides">画卷文件夹</button>
+                  </div>
+                  <div class="so-btns">
+                    <button class="so-btn" id="bPickSaveDir">更改收藏目录</button>
+                    <button class="so-btn" id="bOpenSaveDir">打开收藏目录</button>
+                  </div>
+                  <div class="so-btns">
+                    <button class="so-btn" id="bPickHero">添加置顶画卷</button>
+                    <button class="so-btn" id="bResetHero">清除置顶</button>
+                  </div>
+                </div>
+
+                <div class="so-pane${studioTab === 'prism' ? ' active' : ''}">
+                  <div class="so-toggles">
+                    ${starTgl('cNotifOS', cfg.enableDesktopNotifications !== false, '窗口失焦时弹出 Windows 系统通知')}
+                    ${starTgl('cNotifDnd', !!cfg.notifyDnd, '通知免打扰模式 (DND)')}
+                    ${starTgl('cAcoustic', cfg.enableAcousticFx !== false, '霜月奇械音效（棘轮 / 风铃 / 八音盒）')}
+                    ${starTgl('cCodeFold', cfg.enableCodeFold !== false, '超长代码块智能折叠与少偶解说条')}
+                    ${starTgl('cStartupSplash', cfg.enableStartupSplash !== false, '启动时播放「霜月奇械」实画开屏')}
+                    ${starTgl('cBuiltInMem', cfg.enableBuiltInMemory === true, '启用内置 4 态永久记忆（agy-soul 建议关）')}
+                    ${starTgl('cBuiltInPersona', cfg.enableBuiltInPersonas === true, '启用内置角色模式切换（agy-soul 建议关）')}
+                  </div>
+                  <div class="so-btns" style="margin-top:8px;">
+                    <button class="so-btn" id="bPlaySplash">试播开屏</button>
+                    <button class="so-btn" id="bTestNotif">测试通知</button>
+                    <button class="so-btn" id="bTestAudio">试听八音盒</button>
+                  </div>
+                  <div class="so-sec" style="margin-top:9px;">
+                    <div class="so-lbl so-serif"><span>角色皮肤包 (theme-pack.json)</span><span>${cfg.activePackName || '少偶 · 霜月奇械'}</span></div>
+                    <div class="so-btns">
+                      <button class="so-btn" id="bExportPack">导出当前皮肤包</button>
+                      <button class="so-btn" id="bImportPack">导入角色皮肤包</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="so-pane${studioTab === 'pets' ? ' active' : ''}">
+                  <div class="so-toggles">
+                    ${starTgl('cPets', !!cfg.showComposerPets, '输入框活体双桌宠（少女 × 木偶）')}
+                    ${starTgl('cPetAuto', !!cfg.petAutoSend, '点击 A/B/C 建议卡直接发送回复')}
+                    ${starTgl('cAv', !!cfg.showAvatars, '角色头像徽章', '')}
+                    ${starTgl('cFx', !!cfg.showOrnamentFx, '月相与发条', '')}
+                    ${starTgl('cPt', !!cfg.showParticles, '羽瓣 / 冰晶 / 金尘微粒')}
+                  </div>
+                  <button class="so-btn-full" id="bPlaySkit">♥ 触发一次双人互动小剧场</button>
+                  <button class="so-btn-full" id="bQuote">✦ 聆听少偶茶会彩蛋语录 ⚙</button>
+                </div>
+              </div>
+
+              <div class="so-pager" aria-label="分页星点">
+                <button class="so-pg-arr" id="soPgPrev" title="上一页">‹</button>
+                ${TAB_DEFS.map((tb) => `<button class="so-pg-dot${studioTab === tb.id ? ' active' : ''}" data-tab="${tb.id}" title="${tb.label}">${studioTab === tb.id ? '✦' : '·'}</button>`).join('')}
+                <button class="so-pg-arr" id="soPgNext" title="下一页">›</button>
+              </div>
+            </div>
           </div>
         </div>
       `;
 
+      // Bind lightweight 60fps damped 3D spatial parallax only while Studio is open
+      if (studioOpen && !studioClosing && depthOn) {
+        const vp = studioShadow.getElementById('soStage');
+        const deckEl = studioShadow.getElementById('soDeck3d');
+        if (vp && deckEl) {
+          let tRx = 3.2, tRy = -6.5, cRx = 3.2, cRy = -6.5, tGx = 72, tGy = 22;
+          vp.onmousemove = (ev) => {
+            const r = vp.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            const nx = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1));
+            const ny = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1));
+            tRx = -ny * 9.5;
+            tRy = nx * 12.5;
+            tGx = 50 + nx * 36;
+            tGy = 50 + ny * 36;
+          };
+          vp.onmouseleave = () => { tRx = 2.6; tRy = -5.5; tGx = 72; tGy = 22; };
+          const step3d = () => {
+            if (!studioOpen || studioClosing || !deckEl.isConnected) { studio3dRaf = null; return; }
+            cRx += (tRx - cRx) * 0.14;
+            cRy += (tRy - cRy) * 0.14;
+            deckEl.style.setProperty('--rx', `${cRx.toFixed(2)}deg`);
+            deckEl.style.setProperty('--ry', `${cRy.toFixed(2)}deg`);
+            deckEl.style.setProperty('--gx', `${tGx.toFixed(1)}%`);
+            deckEl.style.setProperty('--gy', `${tGy.toFixed(1)}%`);
+            deckEl.style.setProperty('--sx', `${(-cRy * 0.85).toFixed(1)}px`);
+            deckEl.style.setProperty('--sy', `${(cRx * 0.85).toFixed(1)}px`);
+            studio3dRaf = requestAnimationFrame(step3d);
+          };
+          studio3dRaf = requestAnimationFrame(step3d);
+        }
+      }
+
       studioShadow.getElementById('soClock').onclick = () => triggerQuote();
-      studioShadow.getElementById('soFab').onclick = () => { studioOpen = !studioOpen; renderStudio(); };
-      studioShadow.getElementById('soX').onclick = () => { studioOpen = false; renderStudio(); };
+      studioShadow.getElementById('soFab').onclick = () => {
+        if (studioOpen && !studioClosing) closeStudioSmooth();
+        else openStudioSmooth();
+      };
+      studioShadow.getElementById('soX').onclick = () => closeStudioSmooth();
       studioShadow.querySelectorAll('[data-tab]').forEach((b) => {
-        b.onclick = () => { studioTab = b.getAttribute('data-tab'); renderStudio(); };
+        b.onclick = () => {
+          studioTab = b.getAttribute('data-tab');
+          if (window.__shaoOuPlayFx) window.__shaoOuPlayFx('ratchet');
+          renderStudio();
+        };
       });
+      const pgPrev = studioShadow.getElementById('soPgPrev');
+      const pgNext = studioShadow.getElementById('soPgNext');
+      if (pgPrev) pgPrev.onclick = () => {
+        studioTab = TAB_DEFS[(curTabIdx - 1 + TAB_DEFS.length) % TAB_DEFS.length].id;
+        if (window.__shaoOuPlayFx) window.__shaoOuPlayFx('ratchet');
+        renderStudio();
+      };
+      if (pgNext) pgNext.onclick = () => {
+        studioTab = TAB_DEFS[(curTabIdx + 1) % TAB_DEFS.length].id;
+        if (window.__shaoOuPlayFx) window.__shaoOuPlayFx('ratchet');
+        renderStudio();
+      };
       studioShadow.querySelectorAll('[data-cm]').forEach((b) => {
         b.onclick = () => { cfg.colorMode = b.getAttribute('data-cm'); applyAll(false); persist(); };
       });
@@ -3508,6 +4890,7 @@ ${bundle.userCss || ''}
       };
       bindWbCompat('cBuiltInMem', 'enableBuiltInMemory');
       bindWbCompat('cBuiltInPersona', 'enableBuiltInPersonas');
+      bindC('c3dDepth', 'enable3dDepth');
       bindC('cFocus', 'focusMode');
       click('bPlaySplash', () => {
         if (typeof window.__shaoOuPlaySplash === 'function') {
@@ -3664,9 +5047,7 @@ ${bundle.userCss || ''}
       click('bPlaySkit', () => {
         const dock = document.querySelector('.so-pet-dock');
         if (dock) {
-          studioOpen = false;
-          renderStudio();
-          runPetSkit(dock);
+          closeStudioSmooth(() => runPetSkit(dock));
         } else {
           showToast('少偶 · 桌宠提示', '请确保开启「输入框活体双桌宠」并处于对话或主页视图哦。');
         }
@@ -4240,7 +5621,9 @@ ${bundle.userCss || ''}
       if (!studioShadow) return;
       const chip = studioShadow.getElementById('soClock');
       const txt = studioShadow.getElementById('soClockTxt');
+      const fab = studioShadow.getElementById('soFab');
       if (chip) chip.classList.toggle('busy', busy);
+      if (fab) fab.classList.toggle('busy', busy);
       if (txt) txt.textContent = busy ? '发条超速 · 霜月推演中' : '发条平稳 · 待机';
     }
 
@@ -4388,20 +5771,7 @@ ${bundle.userCss || ''}
         document.querySelectorAll('.so-pet-popup.open').forEach((p) => p.classList.remove('open'));
       });
 
-      // Frost-Moon Optical Click Ripple (ObsidianPrism tactile micro-feedback)
-      document.addEventListener('pointerdown', (e) => {
-        try {
-          if (cfg.focusMode || !windowFocused || e.button !== 0) return;
-          const btn = e.target && e.target.closest ? e.target.closest('button, [role="button"], .so-wb-sb-item, .so-mb-pill') : null;
-          if (!btn) return;
-          const rp = document.createElement('span');
-          rp.className = 'so-opt-ripple';
-          rp.style.left = `${e.clientX}px`;
-          rp.style.top = `${e.clientY}px`;
-          document.body.appendChild(rp);
-          setTimeout(() => rp.remove(), 500);
-        } catch {}
-      }, { passive: true });
+      // Click ripples intentionally disabled in v10.0 for clean visual focus
 
       // ObsidianPrism Window-Focus Auto-Yield (0% background GPU/CPU when unfocused!)
       const setYield = (focused) => {
