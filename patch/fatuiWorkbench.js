@@ -75,6 +75,7 @@
       sidebarTucked: [],
       sidebarDetached: [],
       customPlugins: [],
+      quotaSnapshot: null,
     };
 
     let installedPlugins = [];
@@ -87,6 +88,9 @@
     let lastMediaProbeAt = 0;
     let busyLastSeenAt = 0;
     let lastHudConvSig = '';
+    let stateSaveSeq = 0;
+    let quotaRollingCache = { ts: 0, data: null };
+    let quotaCalibOpen = false;
 
     let host = null;
     let shadow = null;
@@ -508,15 +512,30 @@
     }
 
     async function saveState(patch, refreshBody = true) {
-      try {
-        const next = await ipc.invoke('shaoou:wb-save-state', patch);
-        if (next) wbState = next;
-      } catch {}
+      const seq = ++stateSaveSeq;
+      if (patch && typeof patch === 'object') {
+        wbState = Object.assign({}, wbState, patch);
+      }
       syncPinnedBodyClass();
       updateHud();
+      updateDrawerChrome();
       syncLeftSidebarNav();
       syncComposerMicroBar();
       if (refreshBody && drawerOpen) renderTabContent();
+      try {
+        const next = await ipc.invoke('shaoou:wb-save-state', patch);
+        if (next && seq === stateSaveSeq) wbState = next;
+      } catch {}
+      syncPinnedBodyClass();
+      updateHud();
+      updateDrawerChrome();
+      syncLeftSidebarNav();
+      syncComposerMicroBar();
+      if (refreshBody && drawerOpen) renderTabContent();
+    }
+
+    async function saveStatePatch(patch) {
+      return saveState(patch, false);
     }
 
     // === Data Loaders ===
@@ -571,11 +590,13 @@
     }
 
     async function reloadWbStateQuietly() {
+      const seq = stateSaveSeq;
       try {
         const st = await ipc.invoke('shaoou:wb-get-state');
-        if (st) {
+        if (st && seq === stateSaveSeq) {
           wbState = Object.assign({}, wbState, st);
           updateHud();
+          updateDrawerChrome();
           syncLeftSidebarNav();
           syncComposerMicroBar();
           if (drawerOpen && activeTab === 'brain') renderTabContent();
@@ -852,9 +873,9 @@
         }
         .wb-mp-row:hover { background: ${dark ? 'rgba(238, 130, 171, 0.20)' : 'rgba(190, 62, 104, 0.10)'}; color: ${gold}; }
         .wb-mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-        /* 3D 霜月魔药水晶流体试管弹窗（直接锚定在 ◔ 压缩按钮正上方！） */
+        /* 3D 霜月魔药水晶流体试管 & 5h/周额度仪弹窗（直接锚定在 ◔ / ⚡ 按钮正上方！） */
         .wb-vial-pop {
-          position: fixed; left: 24px; bottom: 88px; width: 256px; padding: 14px;
+          position: fixed; left: 24px; bottom: 88px; width: 306px; padding: 14px;
           border-radius: 18px; border: 1.5px solid ${gold};
           background: ${bg}; color: ${fg};
           backdrop-filter: blur(26px) saturate(162%);
@@ -862,6 +883,33 @@
           display: none; pointer-events: auto; z-index: 68;
           transform-origin: bottom center;
           animation: wbVialSpringPop 290ms cubic-bezier(0.22, 1.36, 0.36, 1);
+        }
+        .wb-quota-sec {
+          margin-top: 10px; padding-top: 9px;
+          border-top: 1px solid ${rim};
+          display: flex; flex-direction: column; gap: 6px;
+        }
+        .wb-quota-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .wb-quota-title { font-size: 11px; font-weight: 700; color: ${gold}; letter-spacing: 0.05em; }
+        .wb-quota-row { display: flex; flex-direction: column; gap: 3px; }
+        .wb-quota-meta { display: flex; align-items: center; justify-content: space-between; font-size: 10.6px; color: ${fg}; }
+        .wb-quota-sub { font-size: 10px; color: ${muted}; }
+        .wb-quota-bar { height: 5px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden; }
+        .wb-quota-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8FD9F7, #EE82AB, #FFE29C); transition: width 260ms ease; }
+        .wb-quota-fill.warn { background: linear-gradient(90deg, #FBBF24, #F43F5E); }
+        .wb-quota-alert {
+          font-size: 10.2px; padding: 4px 7px; border-radius: 7px;
+          color: #A7F3D0; background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.34);
+        }
+        .wb-quota-calib {
+          display: none; flex-direction: column; gap: 5px; padding: 7px; border-radius: 8px;
+          background: rgba(14, 10, 32, 0.48); border: 1px solid ${rim};
+        }
+        .wb-quota-calib.open { display: flex; }
+        .wb-quota-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+        .wb-quota-inp {
+          width: 100%; height: 24px; padding: 0 7px; border-radius: 6px; font-size: 10.8px;
+          color: ${fg}; background: rgba(255,255,255,0.06); border: 1px solid ${rim}; outline: none;
         }
         .wb-vial-arrow {
           position: absolute;
@@ -1586,6 +1634,35 @@
               <button class="wb-btn pri full" id="bVialCompact">🗜 释放魔药 (/compact)</button>
             </div>
           </div>
+          <div class="wb-quota-sec" id="wbQuotaSec">
+            <div class="wb-quota-head">
+              <span class="wb-quota-title">✦ 霜月额度仪（5h / 周）</span>
+              <span style="display:inline-flex;gap:4px;">
+                <button type="button" class="wb-mini" id="bQuotaSync" title="打开原生设置并同步官方剩余额度">↻ 同步</button>
+                <button type="button" class="wb-mini" id="bQuotaCalib" title="手动校准 5h / 周额度与重置倒计时">✎ 校准</button>
+              </span>
+            </div>
+            <div id="wbQuotaAlert" class="wb-quota-alert" style="display:none;"></div>
+            <div class="wb-quota-row">
+              <div class="wb-quota-meta"><span>5 小时滚动额度</span><span id="wbQ5hVal">统计中…</span></div>
+              <div class="wb-quota-bar"><div class="wb-quota-fill" id="wbQ5hBar" style="width:100%;"></div></div>
+              <div class="wb-quota-sub" id="wbQ5hSub">近 5h 本地调用统计中…</div>
+            </div>
+            <div class="wb-quota-row">
+              <div class="wb-quota-meta"><span>每周额度</span><span id="wbQWkVal">统计中…</span></div>
+              <div class="wb-quota-bar"><div class="wb-quota-fill" id="wbQWkBar" style="width:100%;"></div></div>
+              <div class="wb-quota-sub" id="wbQWkSub">近 7 天调用统计中…</div>
+            </div>
+            <div class="wb-quota-calib" id="wbQuotaCalibBox">
+              <div class="wb-quota-grid">
+                <input class="wb-quota-inp" id="iQ5hPct" type="number" min="0" max="100" placeholder="5h 剩余 % (如 80)" />
+                <input class="wb-quota-inp" id="iQ5hHrs" type="number" min="0" max="5" step="0.5" placeholder="距重置(小时, 如 3.5)" />
+                <input class="wb-quota-inp" id="iQWkPct" type="number" min="0" max="100" placeholder="周剩余 % (如 65)" />
+                <input class="wb-quota-inp" id="iQWkDays" type="number" min="0" max="7" step="0.5" placeholder="周重置(天, 如 4)" />
+              </div>
+              <button type="button" class="wb-btn pri full" id="bQuotaSaveCalib">保存校准并开始倒计时</button>
+            </div>
+          </div>
           <div class="wb-vial-arrow" id="wbVialArrow"></div>
         </div>
 
@@ -1598,7 +1675,7 @@
               <path d="M18 46 C44 20, 82 14, 140 20" stroke="#DCEEFB" stroke-width="0.75" opacity="0.62"/>
               <path d="M24 50 C52 28, 90 22, 144 28" stroke="#CBB07E" stroke-width="0.7" stroke-dasharray="4 4" opacity="0.65"/>
             </svg>
-            <span class="wb-dtitle">✦ 少偶 · 霜羽奇械工作台 v9.11</span>
+            <span class="wb-dtitle">✦ 少偶 · 霜月奇械工作台 v10.0</span>
             <span class="wb-dacts">
               <button class="wb-mini" id="bPinDock" title="钉住右侧面板（推开正文不遮挡）">${ICONS.pin} 钉住</button>
               <button class="wb-mini" id="bCmdOpen" title="Ctrl+Shift+K">⌘K</button>
@@ -1724,6 +1801,37 @@
           window.addEventListener('mouseup', onUp);
         };
       }
+      const bqSync = $('bQuotaSync');
+      if (bqSync) bqSync.onclick = () => triggerNativeUsageSync();
+      const bqCal = $('bQuotaCalib');
+      if (bqCal) bqCal.onclick = () => {
+        quotaCalibOpen = !quotaCalibOpen;
+        const box = $('wbQuotaCalibBox');
+        if (box) box.classList.toggle('open', quotaCalibOpen);
+      };
+      const bqSave = $('bQuotaSaveCalib');
+      if (bqSave) bqSave.onclick = async () => {
+        const p5 = parseInt(($('iQ5hPct') && $('iQ5hPct').value) || '', 10);
+        const h5 = parseFloat(($('iQ5hHrs') && $('iQ5hHrs').value) || '');
+        const pw = parseInt(($('iQWkPct') && $('iQWkPct').value) || '', 10);
+        const dw = parseFloat(($('iQWkDays') && $('iQWkDays').value) || '');
+        const now = Date.now();
+        const prev = (wbState && wbState.quotaSnapshot) || {};
+        const nextSnap = Object.assign({}, prev, {
+          fiveHourPct: Number.isFinite(p5) ? Math.max(0, Math.min(100, p5)) : prev.fiveHourPct,
+          fiveHourResetAt: Number.isFinite(h5) ? (now + h5 * 3600000) : prev.fiveHourResetAt,
+          weeklyPct: Number.isFinite(pw) ? Math.max(0, Math.min(100, pw)) : prev.weeklyPct,
+          weeklyResetAt: Number.isFinite(dw) ? (now + dw * 86400000) : prev.weeklyResetAt,
+          syncedAt: now,
+          source: 'manual',
+        });
+        quotaCalibOpen = false;
+        const box = $('wbQuotaCalibBox');
+        if (box) box.classList.remove('open');
+        await saveStatePatch({ quotaSnapshot: nextSnap });
+        renderQuotaMonitor();
+        wbToast('✦ 额度仪校准已保存，实时倒计时启动');
+      };
       $('bCmdOpen').onclick = () => openCmdPalette();
       $('bDrawerClose').onclick = () => closeDrawer();
       $('bPinDock').onclick = () => {
@@ -2568,9 +2676,213 @@
       if (ringPct) ringPct.textContent = cw.badge ? `${m.pct}% ${cw.badge}` : `${m.pct}%`;
     }
 
+    function formatCountdownShort(targetMs) {
+      if (!targetMs || !Number.isFinite(targetMs)) return '';
+      const diff = targetMs - Date.now();
+      if (diff <= 0) return '已到点重置';
+      const totalMin = Math.ceil(diff / 60000);
+      const days = Math.floor(totalMin / 1440);
+      const hrs = Math.floor((totalMin % 1440) / 60);
+      const mins = totalMin % 60;
+      if (days > 0) return `${days}天 ${hrs}h`;
+      if (hrs > 0) return `${hrs}h ${mins}m`;
+      return `${mins}m`;
+    }
+
+    function parseDurationToMs(txt) {
+      if (!txt) return 0;
+      let ms = 0;
+      const d = txt.match(/(\d+(?:\.\d+)?)\s*(?:d|day|days|天)/i);
+      const h = txt.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours|小时)/i);
+      const m = txt.match(/(\d+(?:\.\d+)?)\s*(?:m|min|mins|minute|minutes|分|分钟)/i);
+      if (d) ms += parseFloat(d[1]) * 86400000;
+      if (h) ms += parseFloat(h[1]) * 3600000;
+      if (m) ms += parseFloat(m[1]) * 60000;
+      return ms;
+    }
+
+    function scrapeNativeUsageFromDom() {
+      try {
+        const host = document.querySelector('[data-testid*="settings"], [role="dialog"], main');
+        if (!host) return null;
+        const text = String(host.innerText || '');
+        if (!/(5[\s-]?hour|5\s*小时|weekly|每周|quota|额度|usage|用量)/i.test(text)) return null;
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        let fiveHourPct = null, fiveHourResetAt = 0, weeklyPct = null, weeklyResetAt = 0;
+        const now = Date.now();
+        for (let i = 0; i < lines.length; i++) {
+          const chunk = `${lines[i]} ${lines[i + 1] || ''} ${lines[i + 2] || ''}`;
+          if (fiveHourPct === null && /(5[\s-]?hour|5\s*小时|rolling|滚动)/i.test(lines[i])) {
+            const mp = chunk.match(/(\d{1,3})\s*%/);
+            if (mp) {
+              const rawP = Math.max(0, Math.min(100, parseInt(mp[1], 10)));
+              fiveHourPct = /used|已用/i.test(chunk) ? (100 - rawP) : rawP;
+            }
+            const ms = parseDurationToMs(chunk);
+            if (ms > 0 && ms <= 6 * 3600000) fiveHourResetAt = now + ms;
+          }
+          if (weeklyPct === null && /(weekly|每周|周额度|7[\s-]?day)/i.test(lines[i])) {
+            const mp = chunk.match(/(\d{1,3})\s*%/);
+            if (mp) {
+              const rawP = Math.max(0, Math.min(100, parseInt(mp[1], 10)));
+              weeklyPct = /used|已用/i.test(chunk) ? (100 - rawP) : rawP;
+            }
+            const ms = parseDurationToMs(chunk);
+            if (ms > 0 && ms <= 8 * 86400000) weeklyResetAt = now + ms;
+          }
+        }
+        if (fiveHourPct === null && weeklyPct === null) return null;
+        return { fiveHourPct, fiveHourResetAt, weeklyPct, weeklyResetAt, syncedAt: now, source: 'native_dom' };
+      } catch {
+        return null;
+      }
+    }
+
+    function applyQuotaSnapshotWithResetDetect(incoming) {
+      if (!incoming) return;
+      const now = Date.now();
+      const prev = (wbState && wbState.quotaSnapshot) || {};
+      let alertMsg = prev.lastResetAlert || '';
+      if (typeof prev.fiveHourPct === 'number' && typeof incoming.fiveHourPct === 'number'
+        && incoming.fiveHourPct - prev.fiveHourPct >= 15
+        && prev.fiveHourResetAt && now < prev.fiveHourResetAt - 600000) {
+        alertMsg = `✦ 检测到 5h 额度提前重置（${prev.fiveHourPct}% → ${incoming.fiveHourPct}%）`;
+        wbToast(alertMsg);
+      } else if (typeof prev.weeklyPct === 'number' && typeof incoming.weeklyPct === 'number'
+        && incoming.weeklyPct - prev.weeklyPct >= 15
+        && prev.weeklyResetAt && now < prev.weeklyResetAt - 3600000) {
+        alertMsg = `✦ 检测到周额度提前重置（${prev.weeklyPct}% → ${incoming.weeklyPct}%）`;
+        wbToast(alertMsg);
+      }
+      const merged = {
+        fiveHourPct: incoming.fiveHourPct !== null && incoming.fiveHourPct !== undefined ? incoming.fiveHourPct : prev.fiveHourPct,
+        fiveHourResetAt: incoming.fiveHourResetAt || prev.fiveHourResetAt || 0,
+        weeklyPct: incoming.weeklyPct !== null && incoming.weeklyPct !== undefined ? incoming.weeklyPct : prev.weeklyPct,
+        weeklyResetAt: incoming.weeklyResetAt || prev.weeklyResetAt || 0,
+        syncedAt: incoming.syncedAt || now,
+        source: incoming.source || 'native_dom',
+        lastResetAlert: alertMsg,
+      };
+      if (merged.fiveHourPct !== prev.fiveHourPct || merged.weeklyPct !== prev.weeklyPct || Math.abs((merged.syncedAt || 0) - (prev.syncedAt || 0)) > 15000) {
+        void saveStatePatch({ quotaSnapshot: merged });
+      }
+    }
+
+    function triggerNativeUsageSync() {
+      const hit = scrapeNativeUsageFromDom();
+      if (hit) {
+        applyQuotaSnapshotWithResetDetect(hit);
+        renderQuotaMonitor();
+        wbToast('✦ 已同步当前页官方额度数据');
+        return;
+      }
+      const settingsBtn = Array.from(document.querySelectorAll('button, a, [role="button"]')).find((el) => {
+        const t = String(el.innerText || el.getAttribute('aria-label') || '').trim();
+        return /^(设置|Settings|Models & Usage|View Usage)$/i.test(t);
+      });
+      if (settingsBtn) {
+        settingsBtn.click();
+        wbToast('已打开设置页，切到「Models & Usage」后额度仪将自动抓取同步 ♪');
+        setTimeout(() => {
+          const after = scrapeNativeUsageFromDom();
+          if (after) { applyQuotaSnapshotWithResetDetect(after); renderQuotaMonitor(); }
+        }, 900);
+      } else {
+        quotaCalibOpen = true;
+        const box = shadow && shadow.getElementById('wbQuotaCalibBox');
+        if (box) box.classList.add('open');
+        wbToast('可点设置 → Models & Usage 自动抓取，或直接在此手动校准');
+      }
+    }
+
+    async function refreshQuotaTelemetry(force) {
+      const now = Date.now();
+      if (!force && quotaRollingCache.data && (now - quotaRollingCache.ts) < 35000) return;
+      try {
+        const res = await ipc.invoke('shaoou:wb-quota-stats', { force: Boolean(force) });
+        if (res && res.ok) {
+          quotaRollingCache = { ts: Date.now(), data: res.rolling };
+          if (res.snapshot && !wbState.quotaSnapshot) wbState.quotaSnapshot = res.snapshot;
+          renderQuotaMonitor();
+        }
+      } catch {}
+    }
+
+    function renderQuotaMonitor() {
+      const snap = (wbState && wbState.quotaSnapshot) || {};
+      const roll = quotaRollingCache.data;
+      const now = Date.now();
+
+      const has5h = typeof snap.fiveHourPct === 'number';
+      const hasWk = typeof snap.weeklyPct === 'number';
+      const expired5h = Boolean(snap.fiveHourResetAt && now >= snap.fiveHourResetAt);
+      const expiredWk = Boolean(snap.weeklyResetAt && now >= snap.weeklyResetAt);
+
+      const q5Val = shadow && shadow.getElementById('wbQ5hVal');
+      const q5Bar = shadow && shadow.getElementById('wbQ5hBar');
+      const q5Sub = shadow && shadow.getElementById('wbQ5hSub');
+      const qwVal = shadow && shadow.getElementById('wbQWkVal');
+      const qwBar = shadow && shadow.getElementById('wbQWkBar');
+      const qwSub = shadow && shadow.getElementById('wbQWkSub');
+      const qAlert = shadow && shadow.getElementById('wbQuotaAlert');
+
+      const w5Turns = roll && roll.win5h ? roll.win5h.turns : 0;
+      const w7Turns = roll && roll.win7d ? roll.win7d.turns : 0;
+      const free5hStr = (roll && roll.win5h && roll.win5h.nextSlotFreeAt) ? formatCountdownShort(roll.win5h.nextSlotFreeAt) : '';
+      const reset5hStr = snap.fiveHourResetAt ? formatCountdownShort(snap.fiveHourResetAt) : '';
+      const resetWkStr = snap.weeklyResetAt ? formatCountdownShort(snap.weeklyResetAt) : '';
+
+      if (q5Val) {
+        q5Val.textContent = has5h
+          ? (expired5h ? '已到点重置 · 待同步' : `剩余 ${snap.fiveHourPct}%${reset5hStr ? ` · ${reset5hStr}` : ''}`)
+          : `近 5h · ${w5Turns} 轮`;
+      }
+      if (q5Bar) {
+        const pct = has5h ? (expired5h ? 100 : snap.fiveHourPct) : Math.max(8, 100 - Math.min(92, w5Turns * 2));
+        q5Bar.style.width = `${pct}%`;
+        q5Bar.classList.toggle('warn', has5h && !expired5h && snap.fiveHourPct <= 25);
+      }
+      if (q5Sub) {
+        q5Sub.textContent = `本地近 5h：${w5Turns} 轮 / ${(roll && roll.win5h ? roll.win5h.modelCalls : 0)} 次调用${free5hStr ? ` · 最早窗口 ${free5hStr} 后释放` : ''}`;
+      }
+
+      if (qwVal) {
+        qwVal.textContent = hasWk
+          ? (expiredWk ? '已到点重置 · 待同步' : `剩余 ${snap.weeklyPct}%${resetWkStr ? ` · ${resetWkStr}` : ''}`)
+          : `近 7 天 · ${w7Turns} 轮`;
+      }
+      if (qwBar) {
+        const pct = hasWk ? (expiredWk ? 100 : snap.weeklyPct) : Math.max(10, 100 - Math.min(90, Math.round(w7Turns / 2)));
+        qwBar.style.width = `${pct}%`;
+        qwBar.classList.toggle('warn', hasWk && !expiredWk && snap.weeklyPct <= 20);
+      }
+      if (qwSub) {
+        qwSub.textContent = `近 7 天：${w7Turns} 轮（今日 ${roll ? roll.todayTurns : 0} 轮 · 缓存省流 ${(roll && roll.win7d ? roll.win7d.cacheReadK : 0)}K）`;
+      }
+
+      if (qAlert) {
+        const msg = expired5h
+          ? '✦ 5 小时额度已到达预定重置时间，点「↻ 同步」确认最新余额'
+          : (snap.lastResetAlert || '');
+        if (msg) { qAlert.style.display = 'block'; qAlert.textContent = msg; }
+        else { qAlert.style.display = 'none'; }
+      }
+
+      const qPill = document.getElementById('soQuotaPillTxt');
+      if (qPill) {
+        if (has5h) {
+          qPill.textContent = expired5h ? '5h 已重置' : `5h ${snap.fiveHourPct}%${hasWk ? ` · 周 ${snap.weeklyPct}%` : ''}`;
+        } else {
+          qPill.textContent = `5h·${w5Turns}轮`;
+        }
+      }
+    }
+
     function updateAlchemyVial(forceReal) {
       refreshRealContextMetrics(Boolean(forceReal));
+      void refreshQuotaTelemetry(Boolean(forceReal));
       renderAlchemyVialDisplay();
+      renderQuotaMonitor();
     }
 
     function positionAlchemyVial(anchorEl) {
@@ -2578,12 +2890,12 @@
       const arrow = shadow && shadow.getElementById('wbVialArrow');
       if (!pop) return;
       const btn = (anchorEl && anchorEl.getBoundingClientRect) ? anchorEl : document.querySelector('.so-ctx-ring-btn');
-      const popW = 256;
+      const popW = 306;
       if (btn) {
         const r = btn.getBoundingClientRect();
         const centerX = r.left + r.width / 2;
         const left = Math.max(12, Math.min(window.innerWidth - popW - 12, Math.round(centerX - popW / 2)));
-        const bottom = Math.max(58, Math.min(window.innerHeight - 210, Math.round(window.innerHeight - r.top + 13)));
+        const bottom = Math.max(58, Math.min(window.innerHeight - 240, Math.round(window.innerHeight - r.top + 13)));
         pop.style.left = `${left}px`;
         pop.style.right = 'auto';
         pop.style.bottom = `${bottom}px`;
@@ -2619,8 +2931,11 @@
         pinBtn.classList.toggle('on', !!wbState.dockPinned);
         pinBtn.innerHTML = `${ICONS.pin} ${wbState.dockPinned ? '已钉住' : '钉住'}`;
       }
+      const detachedSet = new Set(wbState.sidebarDetached || []);
       shadow.querySelectorAll('[data-dtab]').forEach((b) => {
-        b.classList.toggle('active', b.getAttribute('data-dtab') === activeTab);
+        const tid = b.getAttribute('data-dtab');
+        b.style.display = detachedSet.has(`tab:${tid}`) ? 'none' : '';
+        b.classList.toggle('active', tid === activeTab);
       });
     }
 
@@ -3207,7 +3522,10 @@
           <div class="wb-note" style="margin-bottom:8px;flex-direction:column;align-items:stretch;gap:6px;border-color:rgba(143,217,247,.38);">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
               <span class="wb-sec-t" style="margin:0;">🔌 外置插件兼容开关（防冲突）</span>
-              <span style="font-size:10.5px;opacity:.8;">${wbState.agySoulDetected ? '已检测到 agy-soul' : '按需自由切换'}</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <span style="font-size:10.5px;opacity:.8;">${wbState.agySoulDetected ? '已检测到 agy-soul' : '按需自由切换'}</span>
+                <button type="button" class="wb-mini" id="bDetachBrainNow" title="将「角色与记忆」从左侧工作台拆离（可随时在奇械组装舱装回）">× 拆离侧栏</button>
+              </span>
             </div>
             <label class="wb-chk" style="font-size:11.5px;"><input type="checkbox" id="cCompatPersona" ${builtInPersonaOn ? 'checked' : ''}/>启用主题内置角色 / 决策模式切换</label>
             <label class="wb-chk" style="font-size:11.5px;"><input type="checkbox" id="cCompatMemory" ${builtInMemOn ? 'checked' : ''}/>启用主题内置 4 态永久记忆与自动汇总</label>
@@ -3339,6 +3657,15 @@
           void saveState({ enableBuiltInPersonas: val });
           void ipc.invoke('shaoou:save-config', { enableBuiltInPersonas: val }).catch(() => {});
           wbToast(val ? '🎭 已启用主题内置角色/决策模式' : '🎭 已关闭内置角色模式，让位于外置插件');
+        };
+        const bDetBrain = shadow.getElementById('bDetachBrainNow');
+        if (bDetBrain) bDetBrain.onclick = async () => {
+          const det = new Set(wbState.sidebarDetached || []);
+          const tuck = new Set(wbState.sidebarTucked || []);
+          det.add('tab:brain'); tuck.delete('tab:brain');
+          closeDrawer();
+          await saveStatePatch({ sidebarDetached: Array.from(det), sidebarTucked: Array.from(tuck) });
+          wbToast('已将「角色与记忆」拆离侧栏（随时可在奇械组装舱装回）');
         };
         const cCompM = shadow.getElementById('cCompatMemory');
         if (cCompM) cCompM.onchange = (e) => {
@@ -3814,7 +4141,22 @@
       const target = pluginEl || autoEl;
       if (target) {
         let node = target;
-        if (node.parentElement && node.parentElement.children.length === 1 && node.parentElement !== sb) node = node.parentElement;
+        // Climb out of single-child wrappers AND horizontal flex-row wrappers so #shaoou-wb-sidebar-nav never sits side-by-side with 「插件」
+        for (let guard = 0; guard < 5 && node.parentElement && node.parentElement !== sb; guard++) {
+          const parent = node.parentElement;
+          let isHorizontalFlex = false;
+          try {
+            const cs = window.getComputedStyle(parent);
+            if (cs && cs.display && cs.display.includes('flex') && !String(cs.flexDirection || '').startsWith('column')) {
+              isHorizontalFlex = true;
+            }
+          } catch {}
+          if (parent.children.length === 1 || isHorizontalFlex) {
+            node = parent;
+          } else {
+            break;
+          }
+        }
         return { mode: 'after', node };
       }
       const convList = sb.querySelector('[data-testid="conversation-list-sidebar"]');
@@ -3923,8 +4265,8 @@
               const det = new Set(wbState.sidebarDetached || []);
               const tuck = new Set(wbState.sidebarTucked || []);
               det.add(id); tuck.delete(id);
+              if (item.tabId && drawerOpen && activeTab === item.tabId) closeDrawer();
               await saveStatePatch({ sidebarDetached: Array.from(det), sidebarTucked: Array.from(tuck) });
-              syncLeftSidebarNav();
               wbToast(`已拆离「${item.label}」（可随时在奇械组装舱重新装配）`);
             }
           });
@@ -4882,13 +5224,15 @@
         const p = getPersonaObj();
         const showDraft = savedDraftText && savedDraftText.length >= 6;
         const m = computeContextMetrics();
+        const detachedSet = new Set(wbState.sidebarDetached || []);
         bar.innerHTML = `
           ${wbState.enableBuiltInPersonas === true ? `<button type="button" class="so-mb-pill" data-mb="persona" title="点击切换少偶角色模式，右键打开角色面板">${ICONS.brain}<span>${esc(p.name)}</span></button>` : ''}
           ${wbState.enableBuiltInMemory === true ? `<button type="button" class="so-mb-pill${wbState.memoryEnabled ? ' on' : ''}" data-mb="mem" title="一键开关长期记忆"><span>◇ 记忆${wbState.memoryEnabled ? '开' : '关'}</span></button>` : ''}
-          <button type="button" class="so-mb-pill ico" data-mb="files" title="工作区文件树">${ICONS.files}</button>
-          <button type="button" class="so-mb-pill ico" data-mb="board" title="小黑板便签">${ICONS.board}</button>
-          <button type="button" class="so-mb-pill ico" data-mb="hana" title="本地小花技能库">${ICONS.hana}</button>
-          <button type="button" class="so-ctx-ring-btn" data-mb="vial" title="霜月魔药 · 查看流体上下文试管与释放 /compact"><span>◔</span><span id="soCtxRingPct">${m.pct}%</span></button>
+          ${!detachedSet.has('tab:files') ? `<button type="button" class="so-mb-pill ico" data-mb="files" title="工作区文件树">${ICONS.files}</button>` : ''}
+          ${!detachedSet.has('tab:board') ? `<button type="button" class="so-mb-pill ico" data-mb="board" title="小黑板便签">${ICONS.board}</button>` : ''}
+          ${!detachedSet.has('tab:hana') ? `<button type="button" class="so-mb-pill ico" data-mb="hana" title="本地小花技能库">${ICONS.hana}</button>` : ''}
+          <button type="button" class="so-ctx-ring-btn" data-mb="vial" title="霜月魔药 · 查看上下文水位、5h/周额度与释放 /compact"><span>◔</span><span id="soCtxRingPct">${m.pct}%</span></button>
+          <button type="button" class="so-mb-pill" data-mb="quota" title="霜月额度仪 · 查看 5 小时滚动额度、每周额度与重置倒计时"><span>⚡</span><span id="soQuotaPillTxt">5h</span></button>
           ${showDraft ? `<button type="button" class="so-mb-pill draft" data-mb="draft" title="恢复上次未发送草稿">${ICONS.draft}<span>恢复草稿</span></button>` : ''}
         `;
         bar.querySelectorAll('[data-mb]').forEach((b) => {
@@ -4907,7 +5251,7 @@
               const next = !wbState.memoryEnabled;
               void saveState({ memoryEnabled: next });
               wbToast(next ? '◇ 记忆已开启' : '◇ 记忆已关闭');
-            } else if (act === 'vial') {
+            } else if (act === 'vial' || act === 'quota') {
               toggleAlchemyVial(b);
             } else if (act === 'draft') {
               if (savedDraftText && injectToComposer(savedDraftText, false)) {
@@ -5156,8 +5500,11 @@
           traceData = null;
           void fetchLiveTrace(false, true);
         }
+        const nativeUsage = scrapeNativeUsageFromDom();
+        if (nativeUsage) applyQuotaSnapshotWithResetDetect(nativeUsage);
         if (aiBusyNow || traceOpen) void fetchLiveTrace(aiBusyNow, false);
         updateHud();
+        renderQuotaMonitor();
         syncChatMinimap();
         if (!document.getElementById('shaoou-wb-sidebar-nav')) syncLeftSidebarNav();
         if (document.querySelector('.surface-composer-card') && !document.querySelector('.so-tb-inline')) syncComposerMicroBar();

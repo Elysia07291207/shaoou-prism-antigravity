@@ -233,6 +233,7 @@ function loadWorkbenchState(getThemeRoot, overrideDir) {
     sidebarTucked: Array.isArray(st.sidebarTucked) ? st.sidebarTucked.slice(0, 120) : [],
     sidebarDetached: Array.isArray(st.sidebarDetached) ? st.sidebarDetached.slice(0, 120) : [],
     customPlugins: Array.isArray(st.customPlugins) ? st.customPlugins.slice(0, 60) : [],
+    quotaSnapshot: (st.quotaSnapshot && typeof st.quotaSnapshot === 'object') ? st.quotaSnapshot : null,
   };
 }
 
@@ -942,10 +943,14 @@ function registerWorkbenchIpc(getThemeRoot) {
     }
   });
 
-  // === v10.0 Real Antigravity Plugin Provenance Scanner, Windows Mic & Live SMTC Media Check ===
+  // === v10.0 Real Antigravity Plugin Provenance Scanner, Windows Mic, Live SMTC Media & Rolling Quota ===
   ipcMain.handle('shaoou:wb-plugins-list', () => scanInstalledPlugins());
   ipcMain.handle('shaoou:wb-mic-status', () => checkWindowsMicActiveAsync());
   ipcMain.handle('shaoou:wb-media-status', () => checkWindowsMediaPlayingAsync());
+  ipcMain.handle('shaoou:wb-quota-stats', (_e, opts) => {
+    const st = loadWorkbenchState(getThemeRoot);
+    return { ok: true, rolling: readLocalRollingQuotaStats(opts || {}), snapshot: st.quotaSnapshot || null };
+  });
 
   // === Export Conversation Markdown ===
   ipcMain.handle('shaoou:wb-export-md', (_e, payload) => {
@@ -1612,6 +1617,99 @@ function checkWindowsMediaPlayingAsync() {
   return mediaInFlight;
 }
 
+let rollingQuotaCache = { ts: 0, data: null };
+function readLocalRollingQuotaStats(opts = {}) {
+  const nowMs = typeof opts.nowMs === 'number' ? opts.nowMs : Date.now();
+  const useCache = !opts.antigravityDir && !opts.force;
+  if (useCache && rollingQuotaCache.data && (nowMs - rollingQuotaCache.ts) < 45000) {
+    return rollingQuotaCache.data;
+  }
+  const agyDir = opts.antigravityDir || path.join(os.homedir(), '.gemini', 'antigravity');
+  const brainDir = path.join(agyDir, 'brain');
+  const FIVE_H = 5 * 3600 * 1000;
+  const SEVEN_D = 7 * 24 * 3600 * 1000;
+  const cut5h = nowMs - FIVE_H;
+  const cut7d = nowMs - SEVEN_D;
+  const todayStart = new Date(nowMs);
+  todayStart.setHours(0, 0, 0, 0);
+  const cutToday = todayStart.getTime();
+
+  const win5h = { turns: 0, modelCalls: 0, activeTokensK: 0, cacheReadK: 0, oldestTurnAt: 0, nextSlotFreeAt: 0 };
+  const win7d = { turns: 0, modelCalls: 0, activeTokensK: 0, cacheReadK: 0, oldestTurnAt: 0, nextSlotFreeAt: 0 };
+  let todayTurns = 0;
+
+  try {
+    if (fs.existsSync(brainDir)) {
+      for (const entry of fs.readdirSync(brainDir)) {
+        const tp = path.join(brainDir, entry, '.system_generated', 'logs', 'transcript.jsonl');
+        let st;
+        try { st = fs.statSync(tp); } catch { continue; }
+        if (!st.isFile() || st.mtimeMs < cut7d) continue;
+        const readLen = Math.min(st.size, 524288);
+        const startPos = Math.max(0, st.size - readLen);
+        const fd = fs.openSync(tp, 'r');
+        let txt = '';
+        try {
+          const buf = Buffer.alloc(readLen);
+          fs.readSync(fd, buf, 0, readLen, startPos);
+          txt = buf.toString('utf8');
+        } finally {
+          fs.closeSync(fd);
+        }
+        const lines = txt.split('\n');
+        if (startPos > 0) lines.shift();
+        for (const line of lines) {
+          const t = line.trim();
+          if (!t || t[0] !== '{') continue;
+          let r;
+          try { r = JSON.parse(t); } catch { continue; }
+          const ts = r.created_at ? Date.parse(r.created_at) : 0;
+          if (!ts || ts < cut7d || ts > nowMs + 60000) continue;
+          const isUser = r.type === 'USER_INPUT' && r.source !== 'SYSTEM';
+          const isModel = r.type === 'PLANNER_RESPONSE';
+          if (!isUser && !isModel) continue;
+          const inTok = Number(r.input_tokens || 0);
+          const cacheTok = Number(r.cache_read_tokens || 0);
+          const outTok = Number(r.output_tokens || 0);
+          const actK = (inTok + outTok) / 1000;
+          const cacheK = cacheTok / 1000;
+
+          if (isUser) {
+            win7d.turns++;
+            if (!win7d.oldestTurnAt || ts < win7d.oldestTurnAt) win7d.oldestTurnAt = ts;
+            if (ts >= cutToday) todayTurns++;
+            if (ts >= cut5h) {
+              win5h.turns++;
+              if (!win5h.oldestTurnAt || ts < win5h.oldestTurnAt) win5h.oldestTurnAt = ts;
+            }
+          }
+          if (isModel) {
+            win7d.modelCalls++;
+            win7d.activeTokensK += actK;
+            win7d.cacheReadK += cacheK;
+            if (ts >= cut5h) {
+              win5h.modelCalls++;
+              win5h.activeTokensK += actK;
+              win5h.cacheReadK += cacheK;
+            }
+          }
+        }
+      }
+    }
+  } catch {}
+
+  win5h.activeTokensK = Math.round(win5h.activeTokensK);
+  win5h.cacheReadK = Math.round(win5h.cacheReadK);
+  win5h.nextSlotFreeAt = win5h.oldestTurnAt ? (win5h.oldestTurnAt + FIVE_H) : 0;
+  win7d.activeTokensK = Math.round(win7d.activeTokensK);
+  win7d.cacheReadK = Math.round(win7d.cacheReadK);
+  win7d.nextSlotFreeAt = win7d.oldestTurnAt ? (win7d.oldestTurnAt + SEVEN_D) : 0;
+
+  const result = { win5h, win7d, todayTurns, updatedAt: nowMs };
+  if (useCache) rollingQuotaCache = { ts: nowMs, data: result };
+  return result;
+}
+
 function digestRecentConversations(opts = {}) {
   return memoryLifecycle.evaluateLifecycleMemories(opts);
 }
@@ -1628,6 +1726,7 @@ module.exports = {
   checkWindowsMicActiveAsync,
   parseWindowsMicRegOutput,
   checkWindowsMediaPlayingAsync,
+  readLocalRollingQuotaStats,
   evaluateLifecycleMemories: memoryLifecycle.evaluateLifecycleMemories,
   applyAiCompressionResults: memoryLifecycle.applyAiCompressionResults,
   countLifecycleStats: memoryLifecycle.countLifecycleStats,

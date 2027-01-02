@@ -517,4 +517,48 @@ await test('v10.0 Real Antigravity Plugin Provenance Scanner classifies Official
   }
 });
 
+await test('v10.0 Rolling 5h/7d Quota Monitor & Built-In Sidebar Detach (tab:brain) persist cleanly', async () => {
+  const os = await import('node:os');
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const { readLocalRollingQuotaStats, saveWorkbenchState, loadWorkbenchState } = req(path.join(ROOT, 'patch', 'fatuiWorkbenchMain.js'));
+  const wb = fs.readFileSync(path.join(ROOT, 'patch', 'fatuiWorkbench.js'), 'utf8');
+  assert.ok(wb.includes('wbQuotaSec') && wb.includes('soQuotaPillTxt') && wb.includes('bDetachBrainNow') && wb.includes('stateSaveSeq'), 'Quota monitor HUD, brain detach button, or optimistic save guard missing');
+
+  const tmpRoot = path.join(os.tmpdir(), `shaoou-quota-test-${Date.now()}`);
+  const agyDir = path.join(tmpRoot, 'agy');
+  const vaultDir = path.join(tmpRoot, 'vault');
+  const rulesDir = path.join(tmpRoot, 'rules');
+  try {
+    const nowMs = Date.parse('2027-01-02T12:00:00Z');
+    const tp = path.join(agyDir, 'brain', '11111111-2222-3333-4444-555555555555', '.system_generated', 'logs', 'transcript.jsonl');
+    fs.mkdirSync(path.dirname(tp), { recursive: true });
+    fs.writeFileSync(tp, [
+      // 2 hours ago (inside BOTH 5h and 7d)
+      JSON.stringify({ type: 'USER_INPUT', created_at: '2027-01-02T10:00:00Z', content: 'test 5h' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2027-01-02T10:00:10Z', input_tokens: 4000, cache_read_tokens: 60000, output_tokens: 1000 }),
+      // 2 days ago (inside 7d ONLY, outside 5h)
+      JSON.stringify({ type: 'USER_INPUT', created_at: '2026-12-31T10:00:00Z', content: 'test 7d' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', created_at: '2026-12-31T10:00:10Z', input_tokens: 2000, cache_read_tokens: 40000, output_tokens: 500 }),
+    ].join('\n') + '\n', 'utf8');
+    const stats = readLocalRollingQuotaStats({ antigravityDir: agyDir, nowMs });
+    assert.equal(stats.win5h.turns, 1, 'Expected 1 turn inside 5h window');
+    assert.equal(stats.win7d.turns, 2, 'Expected 2 turns inside 7d window');
+    assert.equal(stats.win5h.cacheReadK, 60);
+    assert.equal(stats.win7d.cacheReadK, 100);
+    assert.equal(stats.win5h.nextSlotFreeAt, Date.parse('2027-01-02T15:00:00Z'));
+
+    // Verify tab:brain detaches cleanly and quotaSnapshot persists
+    saveWorkbenchState(null, {
+      sidebarDetached: ['tab:brain'],
+      quotaSnapshot: { fiveHourPct: 82, fiveHourResetAt: nowMs + 3600000, weeklyPct: 68 },
+    }, { overrideDir: vaultDir, rulesDirOverride: rulesDir });
+    const loaded = loadWorkbenchState(null, vaultDir);
+    assert.ok(loaded.sidebarDetached.includes('tab:brain'), 'tab:brain did not persist in sidebarDetached');
+    assert.equal(loaded.quotaSnapshot?.fiveHourPct, 82);
+  } finally {
+    try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch {}
+  }
+});
+
 console.log(`\nDone: ${passed} tests passed.\n`);
